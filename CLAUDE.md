@@ -39,7 +39,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   backend.js       livello dati: firebaseBackend (SDK 10.12.2 da gstatic) | demoBackend (localStorage)
   icons.js         icone SVG inline (icon("nome")), sempre aria-hidden: il nome accessibile va sul pulsante
   a11y.js          preferenze di accessibilità degli utenti (chiave pg_a11y): testo più grande, contrasto, animazioni
-  design.js        pagina #/design (solo ?dev): token, contrasti calcolati, componenti, modifica colori dal vivo
+  design.js        pagina #/design (solo ?dev), stile v11: token, contrasti calcolati, componenti col markup vero dell'app (struttura, bottoni, righe, calendario, moduli, avvisi, sticker, icone), modifica colori dal vivo; stessi contenuti dell'artefatto "Wobbly" (design system)
   samples.js       10 alunni di esempio deterministici (seed fisso) per la modalità dev
   stickers.js      sticker di incoraggiamento: disegni SVG (colori dai token, bordo bianco), elenco, visti (localStorage pg_seen_stk)
   help.js          aiuto "?": contenuti per pagina, visita guidata e presentazione del primo avvio
@@ -48,7 +48,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   drag.js          tieni premuto e trascina per riordinare (Scheda e Progressi), con scorrimento bloccato e automatico ai bordi
   config.js        firebaseConfig; se apiKey inizia con "INSERISCI" → modalità demo
   style.css        design system a token CSS (:root), v10: crema caldo, blu cobalto (--blue, carta in evidenza .feat con grana --grain e "sole" giallo), pastelli caldi (giallo/pesca in --pink/pervinca in --lilac/salvia/azzurro/arancio), barra in basso scura (--nav-*); tema chiaro e scuro "notte blu"; animazioni in fondo al file
-  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v40)
+  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v41)
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)

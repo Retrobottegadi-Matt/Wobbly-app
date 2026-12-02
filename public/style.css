@@ -412,7 +412,7 @@ button.tr { cursor: pointer; }
 /* ---- pagina #/design (solo modalità ?dev) ---- */
 .ds h2 { margin: 1.6rem 0 .5rem; } .ds h2:first-of-type { margin-top: 0; }
 .ds .tok { display: grid; grid-template-columns: 3rem 1fr; gap: .75rem; align-items: center; padding: .4rem 0; border-bottom: 1px solid var(--line); }
-.ds .sw { width: 3rem; height: 3rem; border-radius: var(--r-sm); border: 2px solid var(--ink); }
+.ds .sw { width: 3rem; height: 3rem; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ds code { font: .8rem ui-monospace, monospace; background: var(--surface-2); padding: .05rem .35rem; border-radius: 6px; }
 .ds .ok { color: var(--ok-ink); font-weight: 800; } .ds .ko { color: var(--danger-ink); font-weight: 800; }
 .ds .spec { margin-bottom: 1rem; } .ds .spec > code { display: inline-block; margin-bottom: .35rem; }
@@ -422,9 +422,30 @@ button.tr { cursor: pointer; }
 .ds .icons li { display: grid; justify-items: center; gap: .3rem; padding: .6rem .3rem; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ds .icons .ic { width: 1.6rem; height: 1.6rem; }
 .ds .ed { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; min-height: var(--target); }
-.ds .ed input[type=color] { width: var(--target); height: var(--target); border: 2px solid var(--ink); border-radius: var(--r-sm); padding: 2px; background: var(--surface); }
+.ds .ed input[type=color] { width: var(--target); height: var(--target); border: 1.5px solid var(--line-strong); border-radius: var(--r-sm); padding: 2px; background: var(--surface); }
 .ds .ed input[type=range] { width: 100%; height: var(--target); accent-color: var(--ink); }
 .ds .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.ds .ok .ic, .ds .ko .ic { width: 1em; height: 1em; vertical-align: -.12em; stroke-width: 3; }
+.ds .spec > p.muted { margin: 0 0 .5rem; }
+.ds .ex > * + * { margin-top: .6rem; }
+.ds > .spec { margin-bottom: 1.4rem; }
+.ds .ds-frame { padding-block: .9rem; }
+.ds .ds-h1 { margin: 0; font-size: min(var(--fs-h1), 8vw); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.ds .ds-h2 { margin: 0; font-size: 1.1875rem; font-weight: 750; letter-spacing: -.015em; }
+.ds .ds-kicker { margin: 0; font-size: .8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ds .ds-feat { margin: 0; font-size: 1.625rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.12; }
+.ds .ds-stat { margin: 0; font-size: 2.125rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ds .ds-ask { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; margin: 0 0 1.1rem; }
+/* esempi resi statici: niente posizioni fisse né entrate animate */
+.ds .ds-static { position: static; translate: none; transform: none; animation: none; opacity: 1; }
+.ds .dock.ds-static { justify-content: flex-start; padding: 0; z-index: auto; }
+.ds .sheet-panel.ds-static { max-width: none; border-radius: var(--r-sm); padding: .9rem; max-height: none; box-shadow: none; }
+.ds .ds-toasts { display: grid; justify-items: start; gap: .5rem; }
+.ds .toast.ds-static { margin: 0; pointer-events: none; }
+.ds .ask-card.ds-static { margin-inline: auto; }
+.ds .ds-days { margin-bottom: var(--gap); }
+.ds .offline-pv { position: static; translate: none; max-width: 100%; }
+.ds .demo code { background: none; color: inherit; padding: 0; }
 
 /* =====================================================================
    MOVIMENTO — piccolo e funzionale. Tutto viene annullato da prefers-reduced-motion
@@ -987,15 +1008,16 @@ details.more[open] > summary { margin-bottom: .4rem; }
 .btn.danger-solid { background: var(--danger-ink); color: var(--surface); border-color: var(--danger-ink); }
 
 /* senza connessione */
-#offline { position: fixed; z-index: 25; left: 50%; translate: -50% 0; bottom: calc(max(.75rem, env(safe-area-inset-bottom) - .6rem) + 4.4rem);
+#offline, .offline-pv { position: fixed; z-index: 25; left: 50%; translate: -50% 0; bottom: calc(max(.75rem, env(safe-area-inset-bottom) - .6rem) + 4.4rem);
   width: max-content; max-width: min(92vw, 26rem); margin: 0; display: flex; align-items: center; gap: .45rem; padding: .5rem .9rem;
   border-radius: var(--r-pill); background: var(--yellow); color: var(--on-pastel); font-size: var(--fs-small); font-weight: 650;
   box-shadow: 0 6px 18px rgba(21, 22, 29, .18); }
-#offline .ic { flex: none; width: 1.1rem; height: 1.1rem; }
+#offline .ic, .offline-pv .ic { flex: none; width: 1.1rem; height: 1.1rem; }
 
 /* ===== invito: solo il codice (27/11) ===== */
 .bigcode.tap { display: block; width: 100%; border: 0; cursor: pointer; min-height: var(--target); }
 .bigcode.tap small { display: flex; align-items: center; justify-content: center; gap: .35rem; font-family: system-ui, -apple-system, sans-serif; font-weight: 600; font-size: .8125rem; line-height: 1.2; letter-spacing: 0; margin-top: .4rem; }
+.bigcode.tap small { color: var(--on-pastel); }
 .bigcode.tap small .ic { width: 1rem; height: 1rem; }
 .bigcode.tap:active { transform: scale(.98); }
 .inv-what { margin-top: .25rem; }

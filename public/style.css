@@ -253,7 +253,10 @@ h4.cat { margin-top: .7rem; }
   color: var(--on-pastel); border-radius: var(--r); padding: 1rem; margin: .5rem 0; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 0 .5rem; }
 
-#sheet { position: fixed; inset: 0; z-index: 10; }
+#sheet, .sheet-ghost { position: fixed; inset: 0; z-index: 10; }
+/* copie che escono (anim.js → ghost(), classe .leaving): solo da guardare, nessuna animazione CSS che riparte */
+.leaving { pointer-events: none; }
+.leaving, .leaving * { animation: none !important; }
 .sheet-bg { position: absolute; inset: 0; background: rgba(34,26,44,.45); }
 .sheet-panel { position: absolute; left: 0; right: 0; bottom: 0; max-width: 40rem; margin: 0 auto; background: var(--bg);
   border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 1.25rem max(1rem, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 1rem) max(1rem, env(safe-area-inset-left)); max-height: 88vh;
@@ -850,7 +853,8 @@ details.more[open] > summary { margin-bottom: .4rem; }
 .stk-show { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem;
   background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fade .2s ease-out both; }
 .stk-card { position: relative; width: min(100%, 22rem); text-align: center; background: var(--surface); border-radius: var(--r-lg); padding: 1.5rem 1.25rem 1.25rem; box-shadow: 0 20px 50px rgba(52,64,120,.22); }
-.stk-big { width: 11rem; margin: -4.5rem auto .5rem; animation: stk-pop .75s cubic-bezier(.3, 1.6, .5, 1) both, stk-float 3.2s .75s ease-in-out infinite; }
+/* arrivo con una molla di Motion (anim.js → bounce), poi galleggia */
+.stk-big { width: 11rem; margin: -4.5rem auto .5rem; transform: rotate(-4deg); animation: stk-float 3.2s .75s ease-in-out infinite; }
 .stk-from { margin: 0; color: var(--muted); font-size: var(--fs-small); font-weight: 600; }
 .stk-card h2 { font-size: 1.6rem; font-weight: 850; margin: .3rem 0 .6rem; letter-spacing: -.02em; outline: none; overflow-wrap: break-word; }
 .confetti { position: absolute; left: 50%; top: 2.5rem; width: 0; height: 0; pointer-events: none; }
@@ -858,7 +862,6 @@ details.more[open] > summary { margin-bottom: .4rem; }
   animation: burst 1.1s .15s cubic-bezier(.15, .7, .3, 1) both; }
 .confetti i:nth-child(4n+2) { background: var(--pink); } .confetti i:nth-child(4n+3) { background: var(--lilac); } .confetti i:nth-child(4n) { background: var(--orange); }
 @keyframes stk-in { from { opacity: 0; transform: scale(.3) rotate(-25deg); } }
-@keyframes stk-pop { 0% { opacity: 0; transform: scale(.2) rotate(-35deg); } 60% { opacity: 1; transform: scale(1.12) rotate(8deg); } 100% { transform: scale(1) rotate(-4deg); } }
 @keyframes stk-float { 0%, 100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(3deg) translateY(-6px); } }
 @keyframes burst { from { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(.4); } to { opacity: 0; transform: rotate(var(--a)) translateY(-10rem) rotate(260deg) scale(1); } }
 .stk-opt .stk, .stk-opt span { pointer-events: none; }
@@ -955,10 +958,8 @@ details.more[open] > summary { margin-bottom: .4rem; }
 @keyframes cele-trail { 0% { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
 @keyframes snow { from { transform: translateY(0); opacity: 0; } 20% { opacity: .9; } to { transform: translateY(60vh); opacity: 0; } }
 /* pannelli: lo sfondo si scurisce morbido */
-@keyframes veil { from { opacity: 0; } }
-.beta #sheet:not([hidden]) .sheet-bg { animation: veil .25s ease-out both; }
-@keyframes sheet-up { from { transform: translateY(100%); } }
-.beta .sheet-panel { animation: sheet-up .36s var(--ease-ios); }
+/* entrata e uscita dei pannelli: Motion (anim.js), salgono in .36s e scendono in .28s con --ease-ios */
+.beta .sheet-panel { animation: none; }
 .beta .cal-h h2 small { display: inline; }
 .beta .cal-d:disabled { opacity: .5; }
 .beta .cal-o { opacity: .3; }
@@ -995,11 +996,10 @@ details.more[open] > summary { margin-bottom: .4rem; }
 .btn.ghost.busy::after, .btn.danger.busy::after { border-color: var(--ink) var(--ink) transparent transparent; }
 
 /* finestra di conferma */
-#ask { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; }
-.ask-bg { position: absolute; inset: 0; background: rgba(21, 22, 29, .5); animation: veil .2s ease-out both; }
+#ask, .ask-ghost { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; }
+.ask-bg { position: absolute; inset: 0; background: rgba(21, 22, 29, .5); } /* entrata e uscita: Motion (anim.js) */
 .ask-card { position: relative; width: min(100%, 24rem); background: var(--surface); color: var(--ink); border-radius: var(--r-lg);
-  padding: 1.4rem 1.1rem 1.1rem; text-align: center; box-shadow: 0 20px 50px rgba(21, 22, 29, .3); animation: ask-in .3s cubic-bezier(.2, 1.2, .4, 1) both; }
-@keyframes ask-in { from { opacity: 0; transform: scale(.96); } }
+  padding: 1.4rem 1.1rem 1.1rem; text-align: center; box-shadow: 0 20px 50px rgba(21, 22, 29, .3); }
 .ask-ic { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--lilac); color: var(--on-pastel); margin-bottom: .6rem; }
 .ask-ic .ic { width: 1.5rem; height: 1.5rem; }
 .ask-card.danger .ask-ic { background: var(--danger-bg); color: var(--danger-ink); }

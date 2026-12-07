@@ -9,6 +9,7 @@ import { localDate, addDays, parseDate, emptyMeta, normMeta, sortTrainings, grou
   openFor, lessonsFor, sameSlots, canCancel, CANCEL_HOURS, startOf, MAX_SLOTS } from "./sched.js";
 import { HELP, INTRO, startTour, endTour, tourOn, tourPlace, tourStep } from "./help.js";
 import { STICKERS, STICKER_LABEL, STICKER_MSG, sticker, isSticker, seenStickers, markSeen } from "./stickers.js";
+import { move, bounce, ghost, still } from "./anim.js";
 
 applyA11y(); // prima di tutto, così la prima schermata ha già testo e contrasto giusti
 
@@ -94,7 +95,12 @@ function ask(text, { yes, danger } = {}) {
       <div class="sheet-btns"><button type="button" class="btn ghost" data-ask="no">Indietro</button>
         <button type="button" class="btn${danger ? " danger-solid" : ""}" data-ask="yes">${esc(yes)}</button></div></div>`;
     document.body.appendChild(box); $root.inert = true; $sheet.inert = true;
-    const done = (v) => { document.removeEventListener("keydown", key, true); box.remove(); $root.inert = was[0]; $sheet.inert = was[1];
+    move(box.querySelector(".ask-bg"), { opacity: [0, 1] }, { duration: 0.2, ease: "easeOut" });
+    move(box.querySelector(".ask-card"), { opacity: [0, 1], transform: ["scale(.96)", "none"] }, { duration: 0.3 });
+    const done = (v) => { document.removeEventListener("keydown", key, true);
+      ghost(box, (g) => Promise.all([move(g.querySelector(".ask-bg"), { opacity: [1, 0] }, { duration: 0.18, ease: "easeOut" }),
+        move(g.querySelector(".ask-card"), { opacity: [1, 0], transform: ["none", "scale(.98)"] }, { duration: 0.18 })]), "ask-ghost");
+      box.remove(); $root.inert = was[0]; $sheet.inert = was[1];
       if (opener && document.contains(opener)) opener.focus({ preventScroll: true }); res(v); };
     const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done(false); } };
     document.addEventListener("keydown", key, true);
@@ -234,10 +240,7 @@ function navGlide() {
   // dentro la voce attiva: segue da sola testo più grande, rotazione e cambi di larghezza
   const r = { x: on.offsetLeft, nav: nav.dataset.who };
   on.prepend(pill);
-  if (lastPill && lastPill.nav === r.nav && lastPill.x !== r.x && !still() && pill.animate) {
-    const dx = lastPill.x - r.x;
-    pill.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 340, easing: "cubic-bezier(.32, .72, 0, 1)" });
-  }
+  if (lastPill && lastPill.nav === r.nav && lastPill.x !== r.x) move(pill, { transform: [`translateX(${lastPill.x - r.x}px)`, "none"] }, { duration: 0.34 });
   lastPill = r;
 }
 // festa sul ghiaccio: un pattino attraversa lo schermo lasciando la scia, con fiocchi di neve (solo decorazione)
@@ -265,7 +268,6 @@ window.addEventListener("offline", netBanner);
 window.addEventListener("online", () => { if (netBanner()) ok("Di nuovo online"); });
 
 // numeri che salgono all'entrata nella pagina (nuova versione); niente con "Riduci animazioni"
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce";
 function countUp() {
   if (still()) return;
   $root.querySelectorAll("[data-count]").forEach((el) => {
@@ -521,9 +523,10 @@ function showStickers(list, mark = true) {
       <h2 id="stkT" tabindex="-1">${esc(x.msg || STICKER_MSG[x.k])}</h2>
       <button type="button" class="btn wide" data-stk="next">${last ? "Grazie!" : "Avanti"}</button></div>`;
     box.querySelector("#stkT").focus({ preventScroll: true });
+    bounce(box.querySelector(".stk-big"), { opacity: [0, 1], transform: ["scale(.2) rotate(-35deg)", "scale(1) rotate(-4deg)"] });
     if (mark) markSeen([x.id]);
   };
-  const close = () => { box.remove(); $root.inert = false; stkOpen = false; document.removeEventListener("keydown", esc_); if (opener && document.contains(opener)) opener.focus({ preventScroll: true }); };
+  const close = () => { ghost(box, (g) => move(g, { opacity: [1, 0] }, { duration: 0.2, ease: "easeOut" })); box.remove(); $root.inert = false; stkOpen = false; document.removeEventListener("keydown", esc_); if (opener && document.contains(opener)) opener.focus({ preventScroll: true }); };
   const esc_ = (e) => { if (e.key === "Escape") close(); };
   box.addEventListener("click", (e) => { if (e.target.closest("[data-stk=next]")) { if (i < list.length - 1) { i++; draw(); } else close(); } });
   document.addEventListener("keydown", esc_);
@@ -1254,6 +1257,7 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
     sheetOpener = document.activeElement;
     sheetOpenerSel = selOf(sheetOpener);
   }
+  const fresh = $sheet.hidden;
   $sheet.innerHTML = `<div class="sheet-bg" data-act="close"></div>
     <form class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" novalidate>
       <div class="sheet-h"><h2 id="sheetTitle" tabindex="-1">${title}</h2>
@@ -1264,6 +1268,9 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
   $root.setAttribute("aria-hidden", "true");
   $root.inert = true;
   const f = $sheet.querySelector("form");
+  // aperto da chiuso: sale dal basso; un pannello che ne sostituisce un altro compare in dissolvenza
+  if (fresh) { move(f, { transform: ["translateY(100%)", "none"] }, { duration: 0.36 }); move($sheet.querySelector(".sheet-bg"), { opacity: [0, 1] }, { duration: 0.25, ease: "easeOut" }); }
+  else move(f, { opacity: [0, 1] }, { duration: 0.2 });
   f.onsubmit = async (e) => {
     e.preventDefault();
     const sub = e.submitter;
@@ -1292,6 +1299,9 @@ async function canLeave() {
 }
 function closeSheet() {
   const wasOpen = !$sheet.hidden;
+  // il pannello vero si chiude subito (focus, inert e test non aspettano); scende solo la sua copia
+  if (wasOpen) ghost($sheet, (g) => Promise.all([move(g.querySelector(".sheet-panel"), { transform: ["none", "translateY(100%)"] }, { duration: 0.28 }),
+    move(g.querySelector(".sheet-bg"), { opacity: [1, 0] }, { duration: 0.22, ease: "easeOut" })]), "sheet-ghost");
   $sheet.hidden = true; $sheet.innerHTML = "";
   $root.removeAttribute("aria-hidden"); $root.inert = false;
   if (wasOpen) {

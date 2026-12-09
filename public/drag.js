@@ -42,6 +42,8 @@ export function initDrag(root, { onDrop, onEnd }) {
   function start() {
     const { li, y, pid } = press;
     press = null;
+    // la pagina può essere stata ridisegnata durante la pressione (dati nuovi): la riga non c'è più
+    if (!li.isConnected || li.parentElement.children.length < 2) return;
     const ul = li.parentElement, items = [...ul.children];
     const sy = window.scrollY;
     const rects = items.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top + sy, h: r.height }; });

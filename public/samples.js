@@ -41,7 +41,7 @@ export function sampleStudents(makeCode, makeId) {
       const { cat, level: lv } = lookup(name);
       const left = items.length - k;
       const status = left > 3 ? "done" : left > 1 ? (r() < 0.6 ? "doing" : "done") : (r() < 0.5 ? "todo" : "doing");
-      const d = new Date(now - (left * 9 + Math.floor(r() * 6)) * 86400000).toISOString().slice(0, 10);
+      const d = addDays(-(left * 9 + Math.floor(r() * 6))); // data locale, mai toISOString (UTC)
       return { id: makeId(), level: lv, cat, name, status, date: status === "done" ? d : "", note: status === "todo" ? "" : pick(NOTES) };
     });
     const start = Math.floor(r() * 4);

@@ -1147,3 +1147,78 @@ details.more > summary { font-size: var(--fs-small); }
 .setup > summary::-webkit-details-marker { display: none; }
 .setup > summary::after { content: ""; flex: none; width: .5rem; height: .5rem; margin: 0 .35rem 0 auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-25%) rotate(45deg); transition: transform .3s var(--ease-ios, ease); }
 .setup[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
+
+/* ===== Impara (9/12, per ora solo in modalità sviluppo): disegni SVG con i colori dei token ===== */
+.learn-note { display: flex; gap: .5rem; align-items: flex-start; margin: 0 .2rem var(--gap); color: var(--muted); font-size: var(--fs-small); font-weight: 600; }
+.learn-note .ic { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .1rem; }
+.learn-intro { margin: 0; }
+.lsvg + .learn-intro { margin-top: .75rem; }
+.lstat { display: flex; align-items: center; gap: .35rem; margin: .5rem 0 0; font-weight: 650; color: var(--ink); font-size: var(--fs-small); }
+small.lstat { margin-top: .2rem; }
+.lstat .ic { width: 1.1rem; height: 1.1rem; }
+.lsvg { display: block; width: 100%; height: auto; overflow: hidden; }
+.lsvg text { font-family: var(--font); }
+/* traccia sul ghiaccio: si disegna da sola (la versione ferma è quella completa, così con "Riduci animazioni" si vede tutto) */
+.lt { margin: 0; }
+.lt-rink { fill: var(--surface-2); }
+.lt-p { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.lt-p.d { stroke: var(--blue); }
+.lt-p.s { stroke: var(--ink); }
+.lt-gap { fill: none; stroke: var(--surface-2); stroke-width: 6; stroke-dasharray: 7 6; }
+.lt-ah, .lt-arr { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.lt-arr { stroke-width: 2.5; }
+.lt-l { font-size: 14px; font-weight: 800; text-anchor: middle; fill: var(--ink); }
+.lt-n { font-size: 13px; font-weight: 650; text-anchor: middle; fill: var(--muted); }
+.lt-snow { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+@keyframes lt-draw { from { stroke-dashoffset: 1; } }
+.lt.play .lt-p { animation: lt-draw var(--t) var(--d) ease-in-out both; }
+.lt.play .lt-a { animation: fade .3s calc(var(--d) + var(--t)) both; }
+.lt.play .lt-snow { animation: fade .4s 1.2s both; }
+.lt-key { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .6rem 0 .1rem; font-size: var(--fs-small); color: var(--muted); }
+.lt-key span { display: inline-flex; align-items: center; gap: .4rem; }
+.lt-key .k { flex: none; width: 1.6rem; border-top: 3px solid var(--blue); }
+.lt-key .k.s { border-top: 3px dashed var(--ink); }
+.lt .btn { margin-top: .5rem; }
+/* piedi visti dall'alto: il testo sopra i pastelli è --on-pastel; piede sollevato = contorno tratteggiato */
+.lfoot > path:first-child { fill: var(--sky); stroke: var(--on-pastel); stroke-width: 1.5; }
+.lfoot.d > path:first-child { fill: var(--lilac); }
+.lfoot.up > path:first-child { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3.5 2.5; }
+.lfoot-b { fill: none; stroke: var(--on-pastel); stroke-width: 1.5; opacity: .45; }
+.lf-l { font-size: 12px; font-weight: 800; text-anchor: middle; fill: var(--on-pastel); }
+/* omino visto di lato: gamba d'appoggio blu */
+.lsvg.fig .lf path { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.lsvg.fig .lf .lf-leg.on path { stroke: var(--blue); }
+.lsvg.fig .lf .lf-boot { stroke-width: 7; }
+.lsvg.fig .lf .lf-blade { stroke-width: 2.5; }
+.lf-head { fill: var(--surface); stroke: var(--ink); stroke-width: 4; }
+.lf-ice { stroke: var(--line-strong); stroke-width: 2; }
+/* pattino */
+.sk-boot, .sk-bootb { fill: var(--lilac); stroke: var(--on-pastel); stroke-width: 2.5; stroke-linejoin: round; }
+.sk-lace { fill: none; stroke: var(--on-pastel); stroke-width: 2.5; stroke-linecap: round; }
+.sk-hold { stroke: var(--ink); stroke-width: 4; }
+.sk-blade { fill: var(--surface); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.sk-pick { fill: var(--ink); }
+.sk-lead { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.sk-n { fill: var(--ink); }
+.sk-nt { fill: var(--ink-on); font-size: 11px; font-weight: 800; text-anchor: middle; }
+.sk-ice { stroke: var(--line-strong); stroke-width: 2; }
+.sk-tag { fill: var(--ink); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.parts { margin: .75rem 0 0; padding-left: 1.4rem; }
+.parts li { margin-bottom: .4rem; overflow-wrap: break-word; }
+/* passi: disegno a sinistra, testo a destra; con poco spazio il disegno va sopra */
+.lsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; container-type: inline-size; }
+.lsteps li { display: grid; grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr); gap: .85rem; align-items: center; }
+.lsteps li + li { border-top: 1px solid var(--line); padding-top: 1rem; }
+.lstep-art { display: block; min-width: 0; }
+.lsteps p { margin: 0; overflow-wrap: break-word; }
+.lstep-n { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--ink); color: var(--ink-on);
+  font-size: .875rem; margin-right: .45rem; vertical-align: .05em; }
+@container (max-width: 20rem) { .lsteps li { grid-template-columns: minmax(0, 1fr); } .lstep-art { max-width: 10rem; } }
+.lerr li { display: flex; gap: .55rem; align-items: flex-start; padding: .3rem 0; overflow-wrap: break-word; }
+.lerr li > span { min-width: 0; }
+.lerr .ic { flex: none; width: 1.15rem; height: 1.15rem; margin-top: .2rem; color: var(--danger-ink); }
+.ltip { background: var(--yellow); color: var(--on-pastel); }
+.lnav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-bottom: var(--gap); }
+.lnav .btn { flex: 1 1 9rem; min-width: 0; margin-top: 0; }
+.more.how { display: flex; width: fit-content; gap: .3rem; padding: 0; font-size: var(--fs-small); }
+.more.how .ic { width: 1rem; height: 1rem; }

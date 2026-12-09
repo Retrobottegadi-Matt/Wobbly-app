@@ -10,6 +10,7 @@ import { localDate, addDays, parseDate, emptyMeta, normMeta, sortTrainings, grou
 import { HELP, INTRO, startTour, endTour, tourOn, tourPlace, tourStep } from "./help.js";
 import { STICKERS, STICKER_LABEL, STICKER_MSG, sticker, isSticker, seenStickers, markSeen } from "./stickers.js";
 import { move, bounce, ghost, still } from "./anim.js";
+import { LESSONS, LEARN_GROUPS, lessonById, lessonFor } from "./learn.js";
 
 applyA11y(); // prima di tutto, così la prima schermata ha già testo e contrasto giusti
 
@@ -337,7 +338,11 @@ function route() {
   animateNext = true;
   if (parts[0] === "design" && be.dev) return renderDesign($root);
   if (parts[0] === "coach") routeCoach(parts[1] || "home", parts[2] || "progressi");
-  else routeStudent(["progressi", "profilo"].includes(parts[0]) ? parts[0] : "oggi");
+  else {
+    // pagina Impara: per ora solo in modalità sviluppo
+    S.learn = parts[0] === "impara" && be.dev ? parts[1] || "" : "";
+    routeStudent(["progressi", "profilo"].includes(parts[0]) || (parts[0] === "impara" && be.dev) ? parts[0] : "oggi");
+  }
 }
 // caricamento con controllo: se dopo 15 secondi è ancora qui (o c'è un errore), la schermata dice dove si è fermata
 let bootStep = "avvio", bootErr = "", bootTimer = 0;
@@ -365,11 +370,11 @@ const loading = () => {
   clearTimeout(bootTimer); bootTimer = setTimeout(stuck, 15000);
 };
 // ordine delle pagine: andando "avanti" la pagina entra scivolando da destra, tornando indietro da sinistra
-const RANK = { "": 0, statistiche: .5, alunni: 1, calendario: 2, progressi: 1, profilo: 2 }, TABR = { profilo: 0, progressi: .01, scheda: .02, invito: .03 };
+const RANK = { "": 0, statistiche: .5, alunni: 1, calendario: 2, progressi: 1, impara: 1.5, profilo: 2 }, TABR = { profilo: 0, progressi: .01, scheda: .02, invito: .03 };
 function pageRank() {
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (p[0] === "coach") return isCode(p[1]) ? 1.5 + (TABR[p[2] || "progressi"] || 0) : RANK[p[1] || ""] ?? 0;
-  return (RANK[p[0] || ""] ?? 0) - 10;
+  return (RANK[p[0] || ""] ?? 0) + (p[0] === "impara" && p[1] ? .1 : 0) - 10;
 }
 let lastRank = null;
 
@@ -463,6 +468,8 @@ const tabbar = (items, on, action = "", badges = {}) => `<div class="dock"><nav 
 // pulsante "?" (nuova versione): spiega la pagina
 const helpBtn = () => (beta() ? `<button class="icon" data-act="help" data-help="help" aria-label="Aiuto: come funziona questa pagina">${icon("help")}</button>` : "");
 const STUDENT_TABS = [["#/", "home", "Oggi", "oggi"], ["#/progressi", "chart", "Progressi", "progressi"], ["#/profilo", "user", "Profilo", "profilo"]];
+// in modalità sviluppo c'è anche Impara (tra Progressi e Profilo)
+const studentTabs = () => (be.dev ? [...STUDENT_TABS.slice(0, 2), ["#/impara", "book", "Impara", "impara"], STUDENT_TABS[2]] : STUDENT_TABS);
 
 // allenamenti del gruppo + lezioni private prenotate, in ordine di data (le lezioni si aprono per vederle o disdirle)
 function studentAgenda(s) {
@@ -607,9 +614,13 @@ function stickerCheck() {
 
 function renderStudent(view = "oggi") {
   const s = S.student;
-  S.page = `s-${view}`;
+  const page = view === "impara" && S.learn ? "s-lezione" : `s-${view}`;
+  // Impara non dipende dai dati dell'alunno: un aggiornamento (sticker, scheda) non ridisegna la pagina né le tracce animate
+  if (view === "impara" && !animateNext && S.page === page && $root.querySelector("[data-learn]")) { stickerCheck(); return; }
+  S.page = page;
   let body = "";
-  if (view === "progressi") {
+  if (view === "impara") body = learnPage(s);
+  else if (view === "progressi") {
     const items = (s.progress || []).length, dn = (s.progress || []).filter((x) => x.status === "done").length;
     const stk = beta() ? myStickers(s) : [];
     body = `${head("Progressi", `Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}`, helpBtn())}
@@ -641,8 +652,37 @@ function renderStudent(view = "oggi") {
       : empty("skate", "Scheda in arrivo", "La tua allenatrice non l'ha ancora preparata."),
       plan.length ? `<span class="pill" aria-label="${done} su ${plan.length} fatti">${done} di ${plan.length}</span>` : "")}`;
   }
-  paint(`${demoBanner()}${body}${tabbar(STUDENT_TABS, view)}`);
+  paint(`${demoBanner()}${body}${tabbar(studentTabs(), view)}`);
   if (!maybeIntro("s")) stickerCheck();
+}
+
+// ---------------------------------------------------------- Impara (solo modalità sviluppo per ora)
+const LEARN_NOTE = `<p class="learn-note">${icon("alert")}<span>Spiegazioni indicative: segui sempre le indicazioni della tua allenatrice.</span></p>`;
+function learnPage(s) {
+  const mine = new Map((s.progress || []).map(normItem).map((i) => [itemKey(i), i.status]));
+  const l = lessonById(S.learn);
+  if (!l) {
+    const row = (x) => { const st = mine.get(itemKey({ name: x.name }));
+      return `<li><a class="srow" href="#/impara/${x.id}"><span class="help-ic" aria-hidden="true">${icon(x.id === "pattino" ? "skate" : x.id === "cadere" ? "help" : "book")}</span>
+        <span class="txt"><b>${esc(x.name)}</b><small>${esc(x.sum)}</small>${st ? `<small class="lstat">${icon(st)} Nel tuo programma: ${STATUS[st].toLowerCase()}</small>` : ""}</span>${icon("chevron", "chev")}</a></li>`; };
+    return `<div data-learn="list">${head("Impara", "Tecnica ed esercizi", helpBtn())}
+      ${LEARN_NOTE}
+      ${LEARN_GROUPS.map(([g, t], k) => sect(`hL${g}`, t, `<ul class="rows">${LESSONS.filter((x) => x.group === g).map(row).join("")}</ul>`, "", "card plainlist")).join("")}</div>`;
+  }
+  const i = LESSONS.indexOf(l), prev = LESSONS[i - 1], next = LESSONS[i + 1], st = mine.get(itemKey({ name: l.name }));
+  const grp = (LEARN_GROUPS.find(([g]) => g === l.group) || [, ""])[1];
+  return `<div data-learn="${l.id}">${head(esc(l.name), grp, helpBtn(), `<a href="#/impara" class="icon" data-help="back" aria-label="Torna a Impara">${icon("back")}</a>`)}
+    <div class="card" data-help="intro"><p class="learn-intro">${l.intro}</p>${st ? `<p class="lstat">${icon(st)} Nel tuo programma: ${STATUS[st].toLowerCase()}</p>` : ""}</div>
+    ${l.visual ? sect("hLvis", l.parts ? "Com'è fatto" : "Sul ghiaccio, visto dall'alto", `${l.visual}
+      ${l.parts ? `<ol class="parts">${l.parts.map(([t, d]) => `<li><b>${t}</b> ${d}</li>`).join("")}</ol>` : ""}`) : ""}
+    ${l.visual2 ? sect("hLfili", "I due fili", `${l.visual2}<p class="learn-intro">${l.intro2}</p>`) : ""}
+    ${l.steps ? sect("hLsteps", "Passo per passo", `<ol class="lsteps">${l.steps.map(([t, art], k) => `<li><span class="lstep-art">${art}</span>
+      <p><b class="lstep-n">${k + 1}</b>${t}</p></li>`).join("")}</ol>`) : ""}
+    ${sect("hLerr", "Errori da evitare", `<ul class="lerr">${l.errors.map((e) => `<li>${icon("alert")}<span>${e}</span></li>`).join("")}</ul>`)}
+    ${sect("hLtip", "Consiglio", `<p class="learn-intro">${l.tip}</p>`, "", "card ltip")}
+    ${LEARN_NOTE}
+    <nav class="lnav" aria-label="Altre lezioni" data-help="lnav">${prev ? `<a class="btn ghost" href="#/impara/${prev.id}">${icon("back")} ${esc(prev.name)}</a>` : "<span></span>"}
+      ${next ? `<a class="btn ghost" href="#/impara/${next.id}">${esc(next.name)} ${icon("arrow")}</a>` : ""}</nav></div>`;
 }
 
 // mode: "student" (spunta), "coach" (apre la modifica), "reorder" (solo lettura + frecce)
@@ -693,7 +733,8 @@ function progressList(raw, mode) {
 function progRow(i, mode, k, n) {
   const meta = `${i.status === "done" && i.date ? `<small>Completato il ${beta() ? fmtLong(i.date) : fmtDate(i.date)}</small>` : ""}
     ${i.note ? `<small class="note">${esc(i.note)}</small>` : ""}`;
-  const txt = `<span class="txt"><b>${esc(i.name)}</b>${meta}</span>`;
+  const how = mode === "student" && be.dev && lessonFor(i.name);
+  const txt = `<span class="txt"><b>${esc(i.name)}</b>${meta}${how ? `<a class="more how" href="#/impara/${how.id}">${icon("book")} Come si fa</a>` : ""}</span>`;
   if (mode === "coach") return `<li data-id="${i.id}">
       <button class="rowbtn" data-act="c-edit-prog" data-id="${i.id}">${txt}<span class="sr">Modifica livello, stato, data e note</span></button>
       <button class="st-ic ${i.status}" data-nodrag data-act="c-cycle" data-id="${i.id}"
@@ -1454,6 +1495,8 @@ const ACTIONS = {
     await be.reseed(); closeSheet(); ok("Alunni di esempio rigenerati");
   },
   "dev-coach"() { go("#/coach"); },
+  // Impara: la traccia sul ghiaccio si ridisegna da capo
+  "learn-replay"(el) { const f = el.closest(".lt"); if (!f) return; f.classList.remove("play"); void f.offsetWidth; f.classList.add("play"); },
   // alunno: se non ne è ancora scelto uno, la schermata d'ingresso mostra quelli di esempio
   "dev-student"() { const c = localStorage.getItem(LS_CODE); if (c && !be.sampleCodes().some((x) => x.code === c)) localStorage.removeItem(LS_CODE); go("#/"); if (location.hash === "#/" || !location.hash) route(); },
   // aiuto: elenco degli elementi della pagina, poi (se si vuole) la visita guidata

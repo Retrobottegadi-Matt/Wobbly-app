@@ -42,6 +42,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   design.js        pagina #/design (solo ?dev), stile v11: token, contrasti calcolati, componenti col markup vero dell'app (struttura, bottoni, righe, calendario, moduli, avvisi, sticker, icone), modifica colori dal vivo; stessi contenuti dell'artefatto "Wobbly" (design system)
   samples.js       10 alunni di esempio deterministici (seed fisso) per la modalità dev
   stickers.js      sticker di incoraggiamento: disegni SVG (colori dai token, bordo bianco), elenco, visti (localStorage pg_seen_stk)
+  learn.js         pagina Impara (solo ?dev per ora): LESSONS (testi + disegni SVG: pattino, trace() traccia sul ghiaccio animata, feet() piedi dall'alto, figure() omino di lato da angoli), lessonFor(nome) collega ai Progressi
   help.js          aiuto "?": contenuti per pagina, visita guidata e presentazione del primo avvio
   sched.js         gruppi e allenamenti: date locali (mai toISOString), schedFor() = allenamenti futuri di un alunno, sameSched()
   catalog.js       catalogo per livello (base/intermedio/avanzato) → categoria; normItem() rende validi anche i dati vecchi (indicativo, da adattare)
@@ -50,7 +51,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   drag.js          tieni premuto e trascina per riordinare (Scheda e Progressi), con scorrimento bloccato e automatico ai bordi
   config.js        firebaseConfig; se apiKey inizia con "INSERISCI" → modalità demo
   style.css        design system a token CSS (:root), v10: crema caldo, blu cobalto (--blue, carta in evidenza .feat con grana --grain e "sole" giallo), pastelli caldi (giallo/pesca in --pink/pervinca in --lilac/salvia/azzurro/arancio), barra in basso scura (--nav-*); tema chiaro e scuro "notte blu"; animazioni in fondo al file
-  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v47); i file nuovi vanno anche in FILES
+  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v49); i file nuovi vanno anche in FILES
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)
@@ -68,6 +69,7 @@ tools/genera-esempi.mjs  rigenera esempio-alunni.json
 - `?dev` → **modalità sviluppo**: backend locale `pg_dev_v1`, anche con Firebase configurato. Contiene 10 alunni di esempio, allenatrice già abilitata e pulsanti per entrare come alunno. Il flag è in `localStorage.pg_dev`; si esce con il tasto "Esci" nel banner viola.
 
 - `#/design` → design system di riferimento (funziona solo con `?dev`; link nel banner viola).
+- `#/impara` e `#/impara/{id}` → pagina Impara dell'alunno (9/12, **solo con `?dev`** finché l'allenatrice non ha controllato i testi): quarta voce della barra (`studentTabs()`, libro, tra Progressi e Profilo). Lezioni in `learn.js`: Il pattino, Cadere e rialzarsi, Pattinaggio avanti, Limoni avanti, Frenata a spazzaneve, Incrociati avanti, Tre avanti esterno, Mohawk. Ogni lezione: in breve, disegno grande (traccia dall'alto: destro = continua blu, sinistro = tratteggiata, lettere D/S, frecce; "Rivedi la traccia" = `learn-replay` che riavvia la classe `.play`), passo per passo con un disegno ciascuno, errori, consiglio, avviso "Spiegazioni indicative". Disegni: solo token, `role=img` + `aria-label`, testo sempre accanto; con movimento ridotto la traccia è già completa. Nei Progressi dell'alunno "Come si fa" accanto agli elementi con una lezione (stesso nome, `itemKey`). Gli aggiornamenti dei dati non ridisegnano la lezione aperta. Per aggiungere una lezione basta un oggetto in `LESSONS`. Quando Impara passa a tutti: aggiornare i testi della barra in basso nell'aiuto (`s-oggi`, `s-progressi`, `s-profilo`) e in `INTRO.s`, che parlano ancora di tre icone. Prossimi passi possibili: altre lezioni, link a un video scelto dall'allenatrice, accesso anche dall'area allenatrice.
 
 ## Accessibilità (vincolante, verificata da tools/e2e.py)
 - Riferimento: WCAG 2.2 AA + linee guida Apple ("OS27" interpretato così). Contrasto 4.5:1 testo / 3:1 UI, target >= 44px (`--target`), rem ovunque (Dynamic Type), `prefers-reduced-motion`, `prefers-contrast`, `:focus-visible`.

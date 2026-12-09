@@ -82,7 +82,7 @@ const onArc = (cx, cy, r, a) => [f1(cx + r * Math.cos(a * R)), f1(cy + r * Math.
 const arcEnd = (cx, cy, r, a, dir) => [cx + r * Math.cos(a * R), cy + r * Math.sin(a * R), a + 90 * dir];
 
 // ---------------------------------------------------------- il pattino
-const SKATE = svg("0 0 240 140", "Pattino visto di lato con i numeri delle parti: 1 scarpone, 2 lama, 3 punta con i dentini, 4 tallone della lama, 5 lacci", `
+const SKATE = svg("0 0 240 152", "Pattino visto di lato con i numeri delle parti: 1 scarpone, 2 lama, 3 punta con i dentini, 4 tallone della lama, 5 lacci", `
   <path class="sk-boot" d="M40 16H82L86 58Q90 70 112 74L160 82Q178 86 178 100V108H40Z"/>
   <path class="sk-lace" d="M84 30H100M86 42H104M88 54H108"/>
   <path class="sk-hold" d="M54 108V118M162 108V118"/>

@@ -322,10 +322,17 @@ async def main():
         assert await pg.evaluate("document.querySelector('.lt').getAnimations({subtree: true}).length") > 0, "la traccia si ridisegna"
         await pg.click("[data-help=back]"); await pg.wait_for_timeout(300)
         assert pg.url.endswith("#/impara")
+        # alunno di esempio 0 (ha «Pattinaggio avanti»), poi si torna all'alunno di prima
+        keep = await pg.evaluate("localStorage.getItem('pg_my_code')")
+        await pg.evaluate("localStorage.removeItem('pg_my_code')"); await pg.goto(B + "#/"); await pg.reload(); await pg.wait_for_timeout(400)
+        await pg.click("[data-act=dev-as] >> nth=0"); await pg.wait_for_timeout(400)
         await pg.goto(B + "#/progressi"); await pg.wait_for_timeout(300)
         LN = ["Pattinaggio avanti", "Limoni avanti", "Frenata a spazzaneve", "Incrociati avanti", "Tre avanti esterno", "Mohawk"]
         want = sum(1 for t in await pg.locator(".prog li .txt > b").all_inner_texts() if t in LN)
-        assert await pg.locator("a.how").count() == want, "«Come si fa» accanto agli elementi che hanno una lezione"
+        assert want > 0 and await pg.locator("a.how").count() == want, "«Come si fa» accanto agli elementi che hanno una lezione"
+        await pg.click("a.how >> nth=0"); await pg.wait_for_timeout(300)
+        assert "#/impara/" in pg.url and await pg.locator("[data-learn]").count() == 1
+        await pg.evaluate(f"localStorage.setItem('pg_my_code','{keep}')"); await pg.goto(B + "#/"); await pg.reload(); await pg.wait_for_timeout(400)
 
         # testo grande (200% e data-text=large): niente scroll orizzontale né testo tagliato
         OVER = """() => { const d = document.documentElement;

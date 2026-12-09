@@ -1168,7 +1168,7 @@ small.lstat { margin-top: .2rem; }
 .lt-ah, .lt-arr { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .lt-arr { stroke-width: 2.5; }
 .lt-l { font-size: 14px; font-weight: 800; text-anchor: middle; fill: var(--ink); }
-.lt-n { font-size: 11px; font-weight: 650; text-anchor: middle; fill: var(--muted); }
+.lt-n { font-size: 13px; font-weight: 650; text-anchor: middle; fill: var(--muted); }
 .lt-snow { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
 @keyframes lt-draw { from { stroke-dashoffset: 1; } }
 .lt.play .lt-p { animation: lt-draw var(--t) var(--d) ease-in-out both; }
@@ -1220,5 +1220,5 @@ small.lstat { margin-top: .2rem; }
 .ltip { background: var(--yellow); color: var(--on-pastel); }
 .lnav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-bottom: var(--gap); }
 .lnav .btn { flex: 1 1 9rem; min-width: 0; margin-top: 0; }
-.more.how { display: inline-flex; gap: .3rem; padding: 0; font-size: var(--fs-small); }
+.more.how { display: flex; width: fit-content; gap: .3rem; padding: 0; font-size: var(--fs-small); }
 .more.how .ic { width: 1rem; height: 1rem; }

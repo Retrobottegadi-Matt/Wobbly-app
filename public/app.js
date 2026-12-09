@@ -1762,6 +1762,7 @@ const ACTIONS = {
 
 async function importBackup(e) {
   const f = e.target.files[0];
+  e.target.value = ""; // così si può scegliere di nuovo lo stesso file (es. dopo aver risposto "Indietro")
   if (!f) return;
   try {
     const data = JSON.parse(await f.text());
@@ -1967,6 +1968,8 @@ function trainingSheet(t) {
     }
     const date = fd.get("date");
     if (!parseDate(date)) return bad("date", "Scegli la data.");
+    // un giorno passato verrebbe tolto subito da pruneOld: l'allenamento sparirebbe senza avviso
+    if (date < today()) return bad("date", "Scegli un giorno da oggi in poi.");
     const item = { id: t ? t.id : newId(), date, time: fd.get("time") || "", group: validGroup(fd.get("group")),
       place: fd.get("place").trim(), note: fd.get("note").trim() };
     if (beta() && !(await clashOk([item], item.id))) return false;
@@ -2088,6 +2091,7 @@ function slotSheet(t) {
     }
     const date = fd.get("date"), d0 = parseDate(date);
     if (!d0) return bad("date", "Scegli la data.");
+    if (date < today()) return bad("date", "Scegli un giorno da oggi in poi."); // verrebbe tolto subito da pruneOld
     const base = { time: fd.get("time") || "", dur: Number(fd.get("dur")) || 30, place: fd.get("place").trim(), note: fd.get("note").trim(),
       who: S.students.some((x) => x.code === fd.get("who")) ? fd.get("who") : "" };
     if (t) {
@@ -2125,7 +2129,7 @@ function progPicker() {
     <button type="button" class="linkbtn cat-edit" data-act="c-cat">${icon("edit")} Cambia l'elenco degli elementi</button>
     ${sheetBtns("Aggiungi")}`,
   onSubmit: async (fd) => {
-    const add = fd.getAll("pick").map((k) => { const [level, cat, name] = k.split("|"); return { level, cat, name }; });
+    const add = fd.getAll("pick").map((k) => { const [level, cat, ...n] = k.split("|"); return { level, cat, name: n.join("|") }; });
     const cn = f.querySelector("#pq").value.trim();
     if (cn && !f.querySelector("#newOpt").hidden && fd.get("custom")) add.push({ level: normLevel(fd.get("plv")) || lv, cat: "Altro", name: cn });
     if (!add.length) { oops("Tocca almeno un elemento, oppure scrivine uno nuovo nella ricerca"); return false; }

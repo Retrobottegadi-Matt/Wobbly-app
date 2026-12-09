@@ -990,6 +990,8 @@ function refreshList() {
 
 function renderCoachList() {
   S.page = "c-alunni";
+  // filtro rimasto senza pulsante (es. tolte le lezioni private all'ultimo alunno che le aveva): si toglie, altrimenti l'elenco resterebbe vuoto
+  if (S.gf && !(S.gf === "priv" && S.students.some((s) => s.priv))) S.gf = "";
   if (document.getElementById("stuList") && $root.dataset.view === "list" && !animateNext) return refreshList();
   paint(`${demoBanner()}
   ${coachTop("Alunni", `<span id="stuTot">${nAlunni(S.students.length)}</span>`)}

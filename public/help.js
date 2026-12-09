@@ -92,6 +92,21 @@ export const HELP = {
     ["nav", "home", "Barra in basso", "La casetta è Oggi, il grafico sono i Progressi, la persona è il tuo Profilo."],
     HELP_B,
   ],
+  "s-impara": [
+    ["lstart", "skate", "Per iniziare", "Com'è fatto il pattino, i due fili della lama e come cadere e rialzarsi senza farsi male."],
+    ["lbase", "book", "Lezioni", "Tocca un esercizio: trovi la traccia sul ghiaccio, i passi uno per uno e gli errori da evitare. «Nel tuo programma» vuol dire che è nei tuoi Progressi."],
+    ["nav", "home", "Barra in basso", "La casetta è Oggi, il grafico sono i Progressi, il libro è Impara, la persona è il tuo Profilo."],
+    HELP_B,
+  ],
+  "s-lezione": [
+    ["back", "back", "Freccia indietro", "Torna all'elenco delle lezioni."],
+    ["intro", "book", "In breve", "Cos'è l'esercizio e cosa devi fare."],
+    ["lvis", "skate", "Disegno", "La traccia che la lama lascia sul ghiaccio, vista dall'alto: linea continua il piede destro, tratteggiata il sinistro. «Rivedi la traccia» la ridisegna."],
+    ["lsteps", "check", "Passo per passo", "Ogni passo ha un disegno: l'omino visto di lato o i piedi visti dall'alto (S sinistro, D destro, contorno tratteggiato = piede sollevato)."],
+    ["lerr", "alert", "Errori da evitare", "Gli sbagli più comuni, da controllare mentre provi."],
+    ["lnav", "arrow", "Altre lezioni", "Vai alla lezione prima o dopo."],
+    HELP_B,
+  ],
   "s-profilo": [
     ["profile", "user", "I tuoi dati", "Nome e livello li sceglie la tua allenatrice."],
     ["settings", "a11y", "Impostazioni", "Testo più grande, colori e tema. «Scollega» toglie la scheda da questo telefono."],

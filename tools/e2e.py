@@ -302,16 +302,34 @@ async def main():
         assert await pg.locator("[role=dialog]").count() == 0, "Esc deve chiudere il pannello"
         assert await pg.evaluate("document.activeElement && document.activeElement.dataset.act") == "c-settings", "il focus deve tornare al pulsante"
         poss = {}
-        for view in ["", "#/progressi", "#/profilo"]:
+        for view in ["", "#/progressi", "#/impara", "#/profilo"]:
             await pg.goto(B + view); await pg.wait_for_timeout(300)
             small = await pg.evaluate(MIN); assert not small, ("alunno " + view, small)
             assert await pg.locator("nav.bnav a[aria-current=page]").count() == 1
             poss[view] = await pg.evaluate(POS)
         assert len({tuple(v) for v in poss.values()}) == 1, ("pagine dell'alunno non allineate", poss)
+        # Impara (solo modalità sviluppo): elenco → lezione → indietro; disegni con nome per VoiceOver
+        await pg.goto(B + "#/impara"); await pg.wait_for_timeout(300)
+        assert await pg.locator("nav.bnav a[aria-current=page]").get_attribute("href") == "#/impara"
+        assert await pg.locator(".learn-note").count() == 1, "avviso: spiegazioni indicative"
+        await pg.click("a.srow[href='#/impara/tre']"); await pg.wait_for_timeout(400)
+        assert await pg.locator("main h1").inner_text() == "Tre avanti esterno"
+        n = await pg.locator("main svg.lsvg").count(); assert n >= 4, n
+        assert await pg.locator("main svg.lsvg[role=img][aria-label]").count() == n, "ogni disegno ha un nome"
+        assert await pg.locator(".lsteps li").count() == 3 and await pg.locator(".learn-note").count() == 1
+        small = await pg.evaluate(MIN); assert not small, ("lezione", small)
+        await pg.click("[data-act=learn-replay]"); await pg.wait_for_timeout(50)
+        assert await pg.evaluate("document.querySelector('.lt').getAnimations({subtree: true}).length") > 0, "la traccia si ridisegna"
+        await pg.click("[data-help=back]"); await pg.wait_for_timeout(300)
+        assert pg.url.endswith("#/impara")
+        await pg.goto(B + "#/progressi"); await pg.wait_for_timeout(300)
+        LN = ["Pattinaggio avanti", "Limoni avanti", "Frenata a spazzaneve", "Incrociati avanti", "Tre avanti esterno", "Mohawk"]
+        want = sum(1 for t in await pg.locator(".prog li .txt > b").all_inner_texts() if t in LN)
+        assert await pg.locator("a.how").count() == want, "«Come si fa» accanto agli elementi che hanno una lezione"
 
         # testo grande (200% e data-text=large): niente scroll orizzontale né testo tagliato
         OVER = """() => { const d = document.documentElement;
-            const bad = [...document.querySelectorAll('main *, #sheet *')].filter(e => e.offsetParent !== null && e.clientWidth > 0
+            const bad = [...document.querySelectorAll('main *, #sheet *')].filter(e => !(e instanceof SVGElement) && e.offsetParent !== null && e.clientWidth > 0
               && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible'
               && !['inline'].includes(getComputedStyle(e).display)).map(e => e.className + ' ' + (e.textContent||'').trim().slice(0,15));
             return { page: d.scrollWidth > innerWidth, bad }; }"""
@@ -332,7 +350,7 @@ async def main():
         await pg.keyboard.press("Escape")
         await pg.click("[data-act=c-edit-prog] >> nth=0"); await pg.wait_for_timeout(200); await reflow("pannello modifica")
         await pg.keyboard.press("Escape")
-        for view in ["", "#/progressi", "#/profilo"]:
+        for view in ["", "#/progressi", "#/profilo", "#/impara", "#/impara/pattino", "#/impara/incrociati"]:
             await pg.goto(B + view); await pg.wait_for_timeout(300); await reflow("alunno " + view)
         # schermate e pannelli della v11 con testo molto grande
         await pg.goto(B + "#/coach/statistiche"); await pg.wait_for_timeout(400); await reflow("statistiche")
@@ -384,6 +402,10 @@ async def main():
         assert await pg.evaluate("document.querySelector('#sheet .sheet-panel').getAnimations().length") == 0, "pannello fermo con movimento ridotto"
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(60)
         assert await pg.locator(".leaving").count() == 0
+        # Impara: con movimento ridotto le tracce sono subito disegnate per intero
+        await pg.goto(B + "#/impara/limoni"); await pg.wait_for_timeout(150)
+        assert await pg.evaluate("[...document.querySelectorAll('.lt-p')].every(p => parseFloat(getComputedStyle(p).strokeDashoffset) === 0)"), "traccia completa"
+        await pg.goto(B + "#/coach"); await pg.wait_for_timeout(300)
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.click("[data-act=c-new-appt]"); await pg.wait_for_timeout(60)
         assert await pg.evaluate("document.querySelector('#sheet .sheet-panel').getAnimations().length") > 0, "il pannello sale (Motion)"

@@ -379,7 +379,19 @@ async def main():
         await pg.goto(B + "#/coach"); await pg.wait_for_timeout(300)
         d = await pg.evaluate("(() => { const c = getComputedStyle(document.querySelector('#app.enter > :nth-child(3)')); return [parseFloat(c.animationDuration), c.animationDelay]; })()")
         assert d[0] < 0.01 and d[1] == "0s", d
+        # animazioni Motion (anim.js): con movimento ridotto nessuna, e la copia del pannello che esce non c'è
+        await pg.click("[data-act=c-new-appt]"); await pg.wait_for_timeout(60)
+        assert await pg.evaluate("document.querySelector('#sheet .sheet-panel').getAnimations().length") == 0, "pannello fermo con movimento ridotto"
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(60)
+        assert await pg.locator(".leaving").count() == 0
         await pg.emulate_media(reduced_motion="no-preference")
+        await pg.click("[data-act=c-new-appt]"); await pg.wait_for_timeout(60)
+        assert await pg.evaluate("document.querySelector('#sheet .sheet-panel').getAnimations().length") > 0, "il pannello sale (Motion)"
+        await pg.wait_for_timeout(450); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(60)
+        assert await pg.evaluate("document.getElementById('sheet').hidden"), "il pannello vero si chiude subito"
+        assert await pg.locator(".leaving").count() == 1 and await pg.locator("[role=dialog]").count() == 0, "scende solo una copia, senza ruolo"
+        await pg.wait_for_timeout(450)
+        assert await pg.locator(".leaving").count() == 0, "la copia sparisce a fine animazione"
 
         # rigenera esempi e uscita dalla modalità dev
         await pg.goto(B + "#/coach/alunni"); await pg.wait_for_timeout(300)
@@ -676,15 +688,15 @@ async def main():
         await p4.click("[data-stk=next]"); await p4.wait_for_timeout(150)
         assert await p4.locator("#stkT").inner_text() == "Bravissima oggi"
         await p4.click("[data-stk=next]"); await p4.wait_for_timeout(200)
-        assert await p4.locator(".stk-show").count() == 0 and not await p4.evaluate("document.getElementById('app').inert")
+        assert await p4.locator(".stk-show:not(.leaving)").count() == 0 and not await p4.evaluate("document.getElementById('app').inert")
         await p4.reload(); await p4.wait_for_timeout(900)
-        assert await p4.locator(".stk-show").count() == 0, "una volta visti non tornano"
+        assert await p4.locator(".stk-show:not(.leaving)").count() == 0, "una volta visti non tornano"
         await p4.goto(B + "#/progressi"); await p4.wait_for_timeout(400)
         assert await p4.locator(".stk-wall .stk-b").count() == 2
         await p4.click(".stk-wall .stk-b >> nth=0"); await p4.wait_for_timeout(200)
-        assert await p4.locator(".stk-show").count() == 1, "si possono rivedere"
+        assert await p4.locator(".stk-show:not(.leaving)").count() == 1, "si possono rivedere"
         await p4.keyboard.press("Escape"); await p4.wait_for_timeout(150)
-        assert await p4.locator(".stk-show").count() == 0
+        assert await p4.locator(".stk-show:not(.leaving)").count() == 0
         # l'allenatrice toglie uno sticker
         await p4.evaluate("localStorage.removeItem('pg_my_code')")
         await p4.goto(B + f"#/coach/{sc}/profilo"); await p4.wait_for_timeout(300)
@@ -908,10 +920,10 @@ async def main():
         codes = await p5.evaluate("[...document.querySelectorAll('[data-act=dev-as]')].map(b => b.dataset.code)")
         await p5.evaluate("(c) => { const d = JSON.parse(localStorage.getItem('pg_dev_v1')); const s = Array.isArray(d.students) ? d.students.find(x => x.code === c) : d.students[c]; s.stickers = [{id: 'zz1', k: 'star', msg: 'Brava!', at: Date.now()}]; localStorage.setItem('pg_dev_v1', JSON.stringify(d)); localStorage.removeItem('pg_seen_stk'); localStorage.setItem('pg_my_code', c); }", codes[0])
         await p5.reload(); await p5.wait_for_timeout(1000)
-        assert await intro.is_visible() and await p5.locator(".stk-show").count() == 0, "prima la presentazione, poi gli sticker"
+        assert await intro.is_visible() and await p5.locator(".stk-show:not(.leaving)").count() == 0, "prima la presentazione, poi gli sticker"
         assert "scheda" in (await p5.locator("#introT").inner_text()).lower()
         await p5.click("[data-in=skip]"); await p5.wait_for_timeout(600)
-        assert await p5.locator(".stk-show").is_visible(), "dopo la presentazione arrivano gli sticker"
+        assert await p5.locator(".stk-show:not(.leaving)").is_visible(), "dopo la presentazione arrivano gli sticker"
         await p5.keyboard.press("Escape"); await p5.wait_for_timeout(100)
         await p5.goto(B + "#/profilo"); await p5.wait_for_timeout(400)
         await p5.click("[data-act=intro]"); await p5.wait_for_timeout(150)

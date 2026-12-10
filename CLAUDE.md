@@ -55,6 +55,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)
+PIANO.md           piano di lavoro dalle note di Matt del 10/12 (fasi, ordine, domande aperte)
 MAPPA.md           mappa dell'app: file, chi usa chi, avvio, rotte, giro di un tocco, dati, ricette "dove metto le mani" (da aggiornare se cambia la struttura)
 esempio-alunni.json  10 alunni finti per provare sul DB vero (NON va messo in public/)
 tools/e2e.py       test Playwright in modalità dev

@@ -984,6 +984,38 @@ async def main():
         bb = await p5.locator(".intro-card").bounding_box(); assert bb["x"] >= 0 and bb["x"] + bb["width"] <= 320
         await ctx5.close()
 
+        # ===== nome dell'allenatrice e storico per le statistiche (solo modalità sviluppo)
+        ctx6 = await b.new_context(viewport={"width": 390, "height": 844})
+        await ctx6.add_init_script(ASK); await ctx6.add_init_script(INTRO0)
+        p6 = await ctx6.new_page()
+        await p6.goto(B + "?dev#/coach"); await p6.wait_for_timeout(600)
+        assert (await p6.locator("h1").inner_text()) == "Ciao, Martina", "nome di esempio nella Home"
+        await p6.click("[data-act=c-settings]"); await p6.wait_for_timeout(300)
+        await p6.click("[data-act=c-name]"); await p6.wait_for_timeout(300)
+        await p6.fill("input[name=coach]", "  Marti <b>  "); await p6.click(".sheet-btns .btn[type=submit]"); await p6.wait_for_timeout(500)
+        assert (await p6.locator("h1").inner_text()) == "Ciao, Marti <b>", "nome cambiato (e non interpretato come HTML)"
+        names = await p6.evaluate("Object.values(JSON.parse(localStorage.pg_dev_v1).students).map(s => s.coach)")
+        assert names and all(n == "Marti <b>" for n in names), ("nome copiato negli alunni", names)
+        # appuntamenti passati: prima di essere cancellati finiscono nello storico (la lezione libera no)
+        await p6.evaluate("""() => { const d = JSON.parse(localStorage.pg_dev_v1), m = d.meta, code = Object.keys(d.students)[0];
+            m.trainings.push({ id: "tpast", date: "2026-01-05", time: "18:00", group: "", place: "", note: "" });
+            m.slots.push({ id: "lpast", date: "2026-01-06", time: "16:00", dur: 45, place: "", note: "", who: code });
+            m.slots.push({ id: "lfree", date: "2026-01-06", time: "17:00", dur: 30, place: "", note: "", who: "" });
+            localStorage.pg_dev_v1 = JSON.stringify(d); }""")
+        await p6.reload(); await p6.wait_for_timeout(800)
+        m = await p6.evaluate("JSON.parse(localStorage.pg_dev_v1).meta")
+        h = {x["id"]: x for x in m.get("hist", [])}
+        assert h.get("tpast", {}).get("m") == 60 and h["tpast"]["k"] == "t", ("allenamento nello storico", m.get("hist"))
+        assert h.get("lpast", {}).get("m") == 45 and h["lpast"]["k"] == "l" and "who" not in h["lpast"], ("lezione nello storico", h)
+        assert "lfree" not in h, "un orario libero non è una lezione fatta"
+        assert not any(t["date"] < "2026-12-01" for t in m["trainings"] + m["slots"]), "giorni passati tolti"
+        # l'alunno vede il nome
+        code = await p6.evaluate("Object.keys(JSON.parse(localStorage.pg_dev_v1).students)[0]")
+        await p6.evaluate(f"localStorage.pg_my_code = '{code}'")
+        await p6.goto(B + "#/profilo"); await p6.wait_for_timeout(500)
+        assert "Allenatrice: Marti <b>" in await p6.locator(".profile small").inner_text()
+        await ctx6.close()
+
         await b.close()
         assert not errs, errs
         print("OK")

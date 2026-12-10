@@ -23,7 +23,18 @@ export function normMeta(m) {
     slots: Array.isArray(m && m.slots) ? m.slots.filter((t) => t && t.id && t.date) : [],
     // elementi del pattinaggio cambiati dall'allenatrice (se mancano vale il catalogo di catalog.js)
     ...(Array.isArray(m && m.elements) ? { elements: m.elements.filter((e) => e && e.id && e.name && e.level && e.cat) } : {}),
+    // nome dell'allenatrice e storico di allenamenti e lezioni passati (per le statistiche; per ora solo in modalità sviluppo)
+    ...(m && typeof m.coach === "string" ? { coach: m.coach } : {}),
+    ...(Array.isArray(m && m.hist) ? { hist: m.hist.filter((h) => h && h.id && h.d && (h.k === "t" || h.k === "l")) } : {}),
   };
+}
+// riassunto degli appuntamenti già passati, prima che vengano cancellati: solo data, tipo, minuti
+// (e gruppo per gli allenamenti); niente codici degli alunni. Le lezioni contano solo se prenotate.
+export function pastLog(meta, before = localDate()) {
+  return [
+    ...meta.trainings.filter((t) => t.date < before).map((t) => ({ id: t.id, d: t.date, k: "t", m: t.dur || 60, g: t.group || "" })),
+    ...meta.slots.filter((t) => t.date < before && t.who).map((t) => ({ id: t.id, d: t.date, k: "l", m: t.dur || 60 })),
+  ];
 }
 
 const byWhen = (a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""));

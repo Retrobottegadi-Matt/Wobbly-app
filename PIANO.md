@@ -73,8 +73,17 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
 - Periodi: settimana, mese, stagione, periodo a scelta (da… a…).
 - Barre semplici con i numeri scritti, come ora.
 
-## Da chiarire con Matt
-1. Quali icone sono fuori centro sull'SE 2 (le foto bastano).
-2. "Note" agli alunni: un messaggio libero che l'alunno vede, diverso dalle note sugli elementi dei Progressi?
-3. La stagione: da quando a quando (es. settembre–giugno)?
-4. Il tempo degli allenamenti si conta come ore dell'allenatrice, o anche per ogni alunno?
+## Risposte di Matt (10/12)
+- Icone fuori centro: "?" e ingranaggio nei cerchi (foto). Causa: margine interno che Safari dà ai pulsanti. ✅ Corretto per tutti (v50), con controllo nei test.
+- Note agli alunni: **testi liberi** (Fase 4).
+- Stagione: indicativamente **ottobre–aprile**, ma **modificabile** dall'allenatrice (Fase 5).
+- Statistiche: sono **dell'allenatrice** (le sue ore), non per alunno.
+- Nome dell'allenatrice: **Martina**, mostrato nell'app.
+- **Tutte le novità per ora solo in modalità sviluppo.**
+
+## Stato
+- ✅ Fase 0, solo `?dev` (v51):
+  - nome dell'allenatrice: Impostazioni → «Il tuo nome»; Home «Ciao, Martina»; l'alunno lo vede nel Profilo e al posto di «la tua allenatrice»;
+  - storico: allenamenti e lezioni prenotate passati salvati in `meta.hist` prima della cancellazione.
+- ⚠️ Lo storico in modalità sviluppo usa dati finti: i dati veri inizieranno a contare solo quando lo storico passerà all'app per tutti. Conviene farlo presto (è invisibile agli utenti), quando Matt lo conferma.
+- Gli allenamenti non hanno ancora una durata: valgono 60 minuti. Nella Fase 5 si aggiunge il campo «Durata» anche agli allenamenti.

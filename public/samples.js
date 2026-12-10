@@ -67,6 +67,7 @@ export function sampleMeta(makeId) {
   const T = (d, time, group, place = "", note = "") => ({ id: makeId(), date: addDays(d), time, group, place, note });
   const L = (d, time) => ({ id: makeId(), date: addDays(d), time, dur: 30, place: "Palaghiaccio", note: "", who: "" });
   return {
+    coach: "Martina",
     groups,
     trainings: [
       T(-3, "18:00", ag, "Palaghiaccio"),

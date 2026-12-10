@@ -169,7 +169,9 @@ a.card:focus-visible { border-radius: var(--r); }
 .btn.sm { padding: .4rem .9rem; font-size: var(--fs-small); margin-top: 0; flex: none; }
 .btn.del { margin-top: 1.5rem; }
 .sheet-btns + .btn.del { margin-top: 1.75rem; }
-.icon { appearance: none; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 50%;
+/* padding: 0 → Safari su iPhone e iPad dà ai pulsanti un margine interno di circa 1em per lato: nel cerchio di 44px
+   non restava spazio e l'icona finiva spostata a destra */
+.icon { appearance: none; padding: 0; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 50%;
   width: var(--target); height: var(--target); min-width: var(--target); font-size: 1.2rem; font-family: inherit;
   display: grid; place-items: center; color: var(--ink); text-decoration: none; cursor: pointer; }
 .icon .ic { width: 1.35rem; height: 1.35rem; }

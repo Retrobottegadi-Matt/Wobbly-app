@@ -523,6 +523,27 @@ async def main():
             assert bb and bb["y"] >= 0 and bb["y"] + bb["height"] <= h, ("Salva fuori dallo schermo", w, h, bb)
             await p3.close()
 
+        # icone centrate nei pulsanti anche con il margine interno che Safari (iPhone/iPad) dà ai pulsanti
+        p3 = await b.new_page(viewport={"width": 375, "height": 667})
+        await p3.add_init_script(ASK); await p3.add_init_script(INTRO0)
+        CENTER = """() => [...document.querySelectorAll('button, a')].filter(x => x.offsetParent && x.querySelector(':scope > svg.ic') && !x.textContent.trim())
+            .map(x => { const a = x.getBoundingClientRect(), i = x.querySelector(':scope > svg').getBoundingClientRect();
+              return [x.dataset.act || x.className, Math.round(Math.abs((i.left + i.width / 2) - (a.left + a.width / 2))), Math.round(Math.abs((i.top + i.height / 2) - (a.top + a.height / 2)))]; })
+            .filter(([, dx, dy]) => dx > 1 || dy > 1)"""
+        for view in ["?dev#/coach", "#/coach/alunni", "#/coach/calendario", "#/coach/statistiche", "#/coach/" + "{c}"]:
+            if "{c}" in view:
+                await p3.goto(B + "#/coach/alunni"); await p3.wait_for_timeout(300)
+                await p3.click(".srow"); await p3.wait_for_timeout(400)
+            else:
+                await p3.goto(B + view); await p3.wait_for_timeout(400)
+            await p3.add_style_tag(content=":where(button){padding:.2em 1em}")
+            bad = await p3.evaluate(CENTER); assert not bad, ("icona fuori centro nel pulsante", view, bad)
+        await p3.goto(B + "#/coach"); await p3.wait_for_timeout(400)
+        await p3.click("[data-act=c-settings]"); await p3.wait_for_timeout(400)
+        await p3.add_style_tag(content=":where(button){padding:.2em 1em}")
+        bad = await p3.evaluate(CENTER); assert not bad, ("icona fuori centro nel pannello", bad)
+        await p3.close()
+
         # ===== calendario del mese, pannello unico, aiuto, pulizia
         ctx4 = await b.new_context(viewport={"width": 390, "height": 844})
         await ctx4.add_init_script(ASK)

@@ -218,6 +218,7 @@ flowchart TD
 
 - `students/{codice}`: nome, livello, gruppo, descrizione, progressi, scheda, spunte, sticker, **copie** di allenamenti e lezioni che lo riguardano (`sched`, `open`, `lessons`), richieste di lezione (`reqs`).
 - `meta/coach`: lo legge solo l'allenatrice. Contiene anche i **codici** degli alunni nelle lezioni, per questo gli alunni non lo vedono.
+- Solo `?dev` per ora: `meta.coach` (nome dell'allenatrice, copiato in ogni alunno come `coach`) e `meta.hist` (storico degli appuntamenti passati per le statistiche, scritto da `saveMeta` con `pastLog()`).
 - Dettagli dei campi: `CLAUDE.md` → "Modello dati".
 
 ### Perché le "copie" nel documento dell'alunno

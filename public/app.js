@@ -5,7 +5,7 @@ import { renderDesign, applyDevVars } from "./design.js";
 import { icon } from "./icons.js";
 import { initDrag, isDragging } from "./drag.js";
 import { loadA11y, saveA11y, applyA11y, A11Y_OPTIONS, THEMES } from "./a11y.js";
-import { localDate, addDays, parseDate, emptyMeta, normMeta, sortTrainings, groupName, schedFor, sameSched,
+import { localDate, addDays, parseDate, emptyMeta, normMeta, pastLog, sortTrainings, groupName, schedFor, sameSched,
   openFor, lessonsFor, sameSlots, canCancel, CANCEL_HOURS, startOf, MAX_SLOTS } from "./sched.js";
 import { HELP, INTRO, startTour, endTour, tourOn, tourPlace, tourStep } from "./help.js";
 import { STICKERS, STICKER_LABEL, STICKER_MSG, sticker, isSticker, seenStickers, markSeen } from "./stickers.js";
@@ -468,6 +468,15 @@ const tabbar = (items, on, action = "", badges = {}) => `<div class="dock"><nav 
 // pulsante "?" (nuova versione): spiega la pagina
 const helpBtn = () => (beta() ? `<button class="icon" data-act="help" data-help="help" aria-label="Aiuto: come funziona questa pagina">${icon("help")}</button>` : "");
 const STUDENT_TABS = [["#/", "home", "Oggi", "oggi"], ["#/progressi", "chart", "Progressi", "progressi"], ["#/profilo", "user", "Profilo", "profilo"]];
+// nome dell'allenatrice nei testi dell'alunno (modalità sviluppo, copiato da meta nel documento dell'alunno);
+// senza nome restano le frasi di sempre. html = false per gli avvisi (che usano textContent)
+const CREF = { la: "la tua allenatrice", La: "La tua allenatrice", da: "Dalla tua allenatrice", a: "alla tua allenatrice" };
+function cref(form, html = true) {
+  const n = (be.dev && S.student && S.student.coach) || "";
+  if (!n) return CREF[form];
+  const x = html ? esc(n) : n;
+  return form === "da" ? `Da ${x}` : form === "a" ? `a ${x}` : x;
+}
 // in modalità sviluppo c'è anche Impara (tra Progressi e Profilo)
 const studentTabs = () => (be.dev ? [...STUDENT_TABS.slice(0, 2), ["#/impara", "book", "Impara", "impara"], STUDENT_TABS[2]] : STUDENT_TABS);
 
@@ -495,7 +504,7 @@ function privBox(s) {
   return `${booked.length ? `<ul class="trs">${booked.map((t) => trRow(t, lessonWho(s, t), "s-lesson")).join("")}</ul>` : ""}
     ${rows ? `<ul class="trs reqs">${rows}</ul>` : ""}
     ${free.length ? `<button class="btn ghost wide" data-act="s-ask">${icon("calendar")} Chiedi una lezione</button>`
-      : rows || booked.length ? "" : empty("calendar", "Nessun orario libero", "Quando la tua allenatrice pubblica degli orari, li trovi qui.")}`;
+      : rows || booked.length ? "" : empty("calendar", "Nessun orario libero", `Quando ${cref("la")} pubblica degli orari, li trovi qui.`)}`;
 }
 
 // nuova versione: la settimana in una riga (come un'agenda), con un segno nei giorni con un appuntamento
@@ -526,7 +535,7 @@ function showStickers(list, mark = true) {
     box.innerHTML = `<div class="stk-card">
       <div class="confetti" aria-hidden="true">${Array.from({ length: 16 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</div>
       <div class="stk-big">${sticker(x.k)}</div>
-      <p class="stk-from">${list.length > 1 ? `${i + 1} di ${list.length} · ` : ""}Dalla tua allenatrice · ${fmtWhen(x.at)}</p>
+      <p class="stk-from">${list.length > 1 ? `${i + 1} di ${list.length} · ` : ""}${cref("da")} · ${fmtWhen(x.at)}</p>
       <h2 id="stkT" tabindex="-1">${esc(x.msg || STICKER_MSG[x.k])}</h2>
       <button type="button" class="btn wide" data-stk="next">${last ? "Grazie!" : "Avanti"}</button></div>`;
     box.querySelector("#stkT").focus({ preventScroll: true });
@@ -630,7 +639,7 @@ function renderStudent(view = "oggi") {
   } else if (view === "profilo") {
     body = `${head("Profilo", "Dati e impostazioni", helpBtn())}
     <div class="card profile" data-help="profile"><div class="prof-h"><span class="av lg" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
-      <div class="grow"><h2>${esc(s.name)}</h2><small>Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}</small></div></div>
+      <div class="grow"><h2>${esc(s.name)}</h2><small>Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}${be.dev && s.coach ? ` · Allenatrice: ${esc(s.coach)}` : ""}</small></div></div>
       ${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
     ${sect("hSet", "Impostazioni", `<ul class="menu">
       <li><button type="button" class="mi" data-act="a11y">${icon("a11y")}<span>Accessibilità</span>${icon("chevron", "chev")}</button></li>
@@ -649,7 +658,7 @@ function renderStudent(view = "oggi") {
     ${sect("hScheda", "La tua scheda", plan.length
       ? `<ul class="checks">${plan.map((x) => checkRow(x, s.checks && s.checks[x.id], "student")).join("")}</ul>
         ${done ? `<button class="btn ghost wide" data-act="s-reset">${icon("refresh")} Ricomincia la scheda</button>` : ""}`
-      : empty("skate", "Scheda in arrivo", "La tua allenatrice non l'ha ancora preparata."),
+      : empty("skate", "Scheda in arrivo", `${cref("La")} non l'ha ancora preparata.`),
       plan.length ? `<span class="pill" aria-label="${done} su ${plan.length} fatti">${done} di ${plan.length}</span>` : "")}`;
   }
   paint(`${demoBanner()}${body}${tabbar(studentTabs(), view)}`);
@@ -932,7 +941,7 @@ function renderCoachHome() {
   const g = S.meta.groups, none = inGroup("");
   S.page = "c-home";
   paint(`${demoBanner()}
-  ${coachTop("Oggi", longToday())}
+  ${coachTop(be.dev && S.meta.coach ? `Ciao, ${esc(S.meta.coach)}` : "Oggi", longToday())}
   ${metaWarn()}
   <section class="statbox" aria-labelledby="hNum" data-help="stats"><h2 class="sr" id="hNum">In sintesi</h2>
     <ul class="stats">
@@ -1434,7 +1443,7 @@ const ACTIONS = {
   "s-ask"() {
     const st = S.student, free = (st.open || []).filter((o) => !(st.reqs || {})[o.id]);
     openSheet({ title: "Chiedi una lezione", body: `
-      <p class="muted small">Scegli un orario: la tua allenatrice riceve la richiesta e la conferma. Fino a quel momento l'orario resta libero anche per gli altri.</p>
+      <p class="muted small">Scegli un orario: ${cref("la")} riceve la richiesta e la conferma. Fino a quel momento l'orario resta libero anche per gli altri.</p>
       ${free.length ? `<ul class="trs">${free.map((t) => trRow(t, "Lezione privata", "s-req")).join("")}</ul>`
         : `<p class="muted">Al momento non ci sono orari liberi.</p>`}
       <div class="sheet-btns"><button type="button" class="btn ghost" data-act="close">Annulla</button></div>` });
@@ -1459,14 +1468,14 @@ const ACTIONS = {
     openSheet({ title: "Lezione privata", body: `
       <ul class="trs">${trRow(t, "Lezione privata")}</ul>
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
-      ${sent ? `<p class="muted">Hai disdetto questa lezione: la tua allenatrice la toglierà dal calendario.</p>`
+      ${sent ? `<p class="muted">Hai disdetto questa lezione: ${cref("la")} la toglierà dal calendario.</p>`
         : canCancel(t) ? `<p class="muted small">Puoi disdirla fino a ${CANCEL_HOURS} ore prima.</p>`
-        : `<p class="muted">Mancano meno di ${CANCEL_HOURS} ore: per disdire scrivi alla tua allenatrice.</p>`}
+        : `<p class="muted">Mancano meno di ${CANCEL_HOURS} ore: per disdire scrivi ${cref("a")}.</p>`}
       <div class="sheet-btns"><button type="button" class="btn" data-act="close">Chiudi</button></div>
       ${!sent && canCancel(t) ? delBtn("Disdici la lezione") : ""}`,
     onSubmit: async (fd, sub) => {
       if (!(sub && sub.name === "del")) return;
-      if (!canCancel(t)) { oops(`Mancano meno di ${CANCEL_HOURS} ore: scrivi alla tua allenatrice`); return false; }
+      if (!canCancel(t)) { oops(`Mancano meno di ${CANCEL_HOURS} ore: scrivi ${cref("a", false)}`); return false; }
       if (!(await ask(`Disdire la lezione di ${fmtDay(t.date)}${t.time ? ` alle ${t.time}` : ""}?`))) return false;
       await reqWrite(st.code, t.id, { cancel: Date.now() });
       gone("Lezione disdetta");
@@ -1544,7 +1553,8 @@ const ACTIONS = {
       ${help ? `<small class="mi-help" id="h-${act}">${help}</small>` : ""}</li>`;
     openSheet({ title: "Impostazioni", live: true, body: `<div class="scroll">
       <h3 class="cat">Generale</h3>
-      <ul class="menu">${mi("a11y", "a11y", "Accessibilità")}
+      <ul class="menu">${be.dev ? mi("c-name", "user", S.meta.coach ? `Il tuo nome: ${esc(S.meta.coach)}` : "Il tuo nome", "Lo vedono anche gli alunni.") : ""}
+        ${mi("a11y", "a11y", "Accessibilità")}
         ${mi("c-transfer", "phone", "Aggiungi un dispositivo", "Per usare l'app su un altro telefono o dopo averlo cambiato.")}
         ${beta() ? mi("intro", "help", "Rivedi la presentazione") : ""}</ul>
       ${beta() ? `<h3 class="cat">Alunni</h3><ul class="menu">${mi("c-cat", "skate", "Elementi del pattinaggio", "I nomi che proponi in «Aggiungi elementi»: puoi cambiarli, aggiungerne e toglierli.")}</ul>` : ""}
@@ -1559,6 +1569,19 @@ const ACTIONS = {
     document.getElementById("impIn").onchange = importBackup;
   },
   "c-import"() { document.getElementById("impIn").click(); },
+  // nome dell'allenatrice (modalità sviluppo): salvato in meta e copiato negli alunni con la stessa scrittura
+  async "c-name"() {
+    if (!(await canLeave())) return;
+    openSheet({ title: "Il tuo nome", focus: "input", body: `
+      <label>Nome<input name="coach" maxlength="30" value="${esc(S.meta.coach || "")}" placeholder="Es. Martina" autocomplete="off"></label>
+      <p class="muted small">Gli alunni lo vedono al posto di «la tua allenatrice». Usa il nome con cui ti chiamano.</p>
+      <div class="sheet-btns"><button type="button" class="btn ghost" data-act="close">Annulla</button><button class="btn" type="submit">Salva</button></div>`,
+    onSubmit: async (fd) => {
+      const name = fd.get("coach").trim().replace(/\s+/g, " ");
+      await saveMeta({ ...S.meta, coach: name });
+      ok(name ? "Nome salvato" : "Nome tolto");
+    } });
+  },
   async "c-transfer"() {
     const t = await be.createTransfer();
     openSheet({ title: "Aggiungi un dispositivo", body: `
@@ -1857,8 +1880,10 @@ const groupSelect = (curG) => S.meta.groups.length ? `<label>Gruppo<select name=
 // extra: modifiche da applicare insieme, { codice: { group: "" } }.
 // Si chiama solo dopo un'azione dell'allenatrice, mai da un aggiornamento dei dati (niente cicli).
 // copie nel documento dell'alunno: allenamenti del gruppo, orari liberi (se ha le lezioni private), sue lezioni
-const copiesFor = (meta, s) => ({ sched: schedFor(meta, s), open: openFor(meta, s), lessons: lessonsFor(meta, s) });
-const SAME = { sched: sameSched, open: sameSlots, lessons: sameSlots };
+// in modalità sviluppo anche il nome dell'allenatrice (l'alunno non può leggere meta/coach)
+const copiesFor = (meta, s) => ({ sched: schedFor(meta, s), open: openFor(meta, s), lessons: lessonsFor(meta, s),
+  ...(be.dev ? { coach: meta.coach || "" } : {}) });
+const SAME = { sched: sameSched, open: sameSlots, lessons: sameSlots, coach: (a, b) => (a || "") === (b || "") };
 // modifiche da scrivere per un alunno: extra + copie cambiate + richieste da chiudere
 // (orario sparito o passato, già prenotato da lui, preso da un altro → "non confermata", disdetta già gestita)
 function diffPatch(meta, s, extra = {}) {
@@ -1887,6 +1912,11 @@ async function syncSched(meta, extra = {}, withMeta = false) {
   return list.length;
 }
 async function saveMeta(meta, extra) {
+  // modalità sviluppo: prima di cancellare i giorni passati se ne tiene il riassunto (storico per le statistiche)
+  if (be.dev) {
+    const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today()).filter((h) => !have.has(h.id));
+    if (add.length) meta = { ...meta, hist: [...(meta.hist || []), ...add] };
+  }
   meta = { ...meta, slots: pruneOld(meta.slots || []), trainings: pruneOld(meta.trainings || []) };
   S.meta = meta;
   return syncSched(meta, extra, true);

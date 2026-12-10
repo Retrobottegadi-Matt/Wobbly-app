@@ -180,7 +180,8 @@ function demoBackend(KEY, dev) {
     if (priv[0] && sl[1]) sl[1].who = priv[0];
     if (priv[1] && sl[2]) data.students[priv[1]].reqs = { [sl[2].id]: { at: Date.now() - 3600000 } };
     codes.forEach((c) => { const st = data.students[c], me = { ...st, code: c };
-      st.sched = schedFor(data.meta, st); st.open = openFor(data.meta, me); st.lessons = lessonsFor(data.meta, me); });
+      st.sched = schedFor(data.meta, st); st.open = openFor(data.meta, me); st.lessons = lessonsFor(data.meta, me);
+      st.coach = data.meta.coach || ""; });
   };
   const seed = () => {
     data = { students: sampleStudents(newCode, newId) };

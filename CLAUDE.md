@@ -51,10 +51,11 @@ public/            ← cartella da pubblicare (GitHub Pages)
   drag.js          tieni premuto e trascina per riordinare (Scheda e Progressi), con scorrimento bloccato e automatico ai bordi
   config.js        firebaseConfig; se apiKey inizia con "INSERISCI" → modalità demo
   style.css        design system a token CSS (:root), v10: crema caldo, blu cobalto (--blue, carta in evidenza .feat con grana --grain e "sole" giallo), pastelli caldi (giallo/pesca in --pink/pervinca in --lilac/salvia/azzurro/arancio), barra in basso scura (--nav-*); tema chiaro e scuro "notte blu"; animazioni in fondo al file
-  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v49); i file nuovi vanno anche in FILES
+  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v51); i file nuovi vanno anche in FILES
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)
+PIANO.md           piano di lavoro dalle note di Matt del 10/12 (fasi, risposte, stato; da tenere aggiornato)
 MAPPA.md           mappa dell'app: file, chi usa chi, avvio, rotte, giro di un tocco, dati, ricette "dove metto le mani" (da aggiornare se cambia la struttura)
 esempio-alunni.json  10 alunni finti per provare sul DB vero (NON va messo in public/)
 tools/e2e.py       test Playwright in modalità dev
@@ -147,6 +148,7 @@ tools/genera-esempi.mjs  rigenera esempio-alunni.json
   - Se la lettura di `meta` è negata (regole vecchie), l'area allenatrice funziona lo stesso e mostra un avviso.
   - Allenamenti e orari dei giorni passati vengono tolti (`pruneOld` al salvataggio, `cleanPast()` all'apertura).
   - Backup versione 2: contiene anche `meta`; il ripristino accetta anche la versione 1.
+- Solo modalità sviluppo (10/12, Fase 0 di `PIANO.md`): `meta.coach` = nome dell'allenatrice (Impostazioni → «Il tuo nome», `c-name`), copiato in `students/{code}.coach` da `copiesFor`/`diffPatch` (l'alunno non legge meta); nei testi dell'alunno `cref()` lo mette al posto di «la tua allenatrice». `meta.hist = [{id, d, k: "t"|"l", m: minuti, g?}]` = storico per le statistiche: `saveMeta` aggiunge `pastLog()` (sched.js) prima di `pruneOld`; lezioni solo se prenotate, mai codici degli alunni; allenamenti = 60 min finché non hanno una durata. `normMeta` conserva `coach` e `hist`. Dati di esempio: allenatrice «Martina».
 - `coaches/{uid}`: `{ via: transferCode, at }`
 - `transfers/{code}`: `{ by: uid, at: serverTimestamp }`
 

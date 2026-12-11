@@ -972,8 +972,9 @@ function renderCoachHome() {
 const kc = () => !!(be && be.dev);
 // aiuto "?": nelle pagine rifatte c'è una versione -kc (i testi di sempre restano per l'app di tutti)
 const helpFor = () => (kc() && HELP[`${S.page}-kc`]) || HELP[S.page] || [];
-const KIND = { t: ["Allenamento", "users"], l: ["Lezione privata", "user"], f: ["Orario libero", "free"] };
-const kpill = (k) => `<span class="kpill k-${k}">${icon(KIND[k][1])}${KIND[k][0]}</span>`;
+// [nome intero (letto da VoiceOver), icona, nome corto della pillola]
+const KIND = { t: ["Allenamento", "users", "Allenamento"], l: ["Lezione privata", "user", "Privata"], f: ["Orario libero", "free", "Libero"] };
+const kpill = (k) => `<span class="kpill k-${k}">${icon(KIND[k][1])}<span aria-hidden="true">${KIND[k][2]}</span><span class="sr">${KIND[k][0]}</span></span>`;
 const minsOf = (hm) => { const [h, m] = String(hm || "0:0").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const durOf = (t) => t.dur || 60; // allenamenti: 60 minuti finché non hanno una durata
 const byWhen = (a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || ""));
@@ -1077,7 +1078,7 @@ function weekCal(items, coach) {
     <p class="wk-sum">${sum}</p>
     <div class="wk-g">${gut}${cols}</div>
     ${selList.length ? `<div class="wk-day"><p class="kday-h"><b>${dayWord(S.wkSel)}</b> ${dayRest(S.wkSel)}</p><ul class="kaps">${selList.map(kapRow).join("")}</ul></div>` : ""}
-    <p class="wk-lg" aria-hidden="true"><span><i class="b-t"></i>Allenamento</span><span><i class="b-l"></i>Lezione</span>${coach ? `<span><i class="b-f"></i>Libero</span>` : ""}</p></div>`;
+    <p class="wk-lg" aria-hidden="true"><span><i class="b-t"></i>Allenamento</span><span><i class="b-l"></i>Privata</span>${coach ? `<span><i class="b-f"></i>Libero</span>` : ""}</p></div>`;
 }
 const wkRedraw = () => (S.page === "c-home" ? renderCoachHome() : S.student ? renderStudent("oggi") : null);
 // Home su misura: ognuno sceglie l'ordine delle sezioni e quali vedere (salvato solo su questo telefono, pg_home).

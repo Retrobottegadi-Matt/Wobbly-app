@@ -1378,7 +1378,16 @@ function renderCoachMonth() {
   const view = `<div class="chips seg-tabs" role="group" aria-label="Vista" data-help="view">${[["mese", "Mese"], ["elenco", "Elenco"]].map(([k, l]) =>
     `<button type="button" class="chip f" data-act="c-cal-view" data-id="${k}" aria-pressed="${S.calView === k}">${l}</button>`).join("")}</div>`;
   let body;
-  if (S.calView === "elenco") {
+  if (kc() && S.calView === "elenco") {
+    // Kiss & Cry: niente colori per giorno della settimana (il colore dice il tipo): carte bianche con le righe
+    const list = coachItems();
+    body = list.length ? `<div class="kel">${dayCards(list)}</div>`
+      : `<div class="card">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione privata.")}</div>`;
+  } else if (kc()) {
+    const list = coachItems().filter((x) => x.t.date === S.calD);
+    body = `${monthGrid()}${sect("hDay", cap(fmtDay(S.calD, true)), list.length ? `<ul class="kaps">${list.map(kapRow).join("")}</ul>`
+      : `<div class="kday-empty">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione in questo giorno.")}</div>`, "", "card kdayc")}`;
+  } else if (S.calView === "elenco") {
     const days = [...new Set(all.map((t) => t.date))];
     body = days.length ? days.map((d) => { const dt = parseDate(d), id = `hD${d.replace(/-/g, "")}`;
       return `<section class="dayc" style="--dc: var(${DAYC[(dt.getDay() + 6) % 7]})" aria-labelledby="${id}">
@@ -1395,7 +1404,8 @@ function renderCoachMonth() {
   paint(`${demoBanner()}
   ${coachTop("Calendario", all.length ? `${all.length} in programma` : "Niente in programma")}
   ${metaWarn()}
-  ${box.length ? sect("hInbox", "Da confermare", `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>`) : ""}
+  ${box.length ? (kc() ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
+    <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : sect("hInbox", "Da confermare", `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>`)) : ""}
   ${view}${body}
   ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
 }

@@ -1245,7 +1245,8 @@ small.lstat { margin-top: .2rem; }
   --line-n: #EEEAF4; --line-hc: #58506E;
   --line-strong-n: #7D7596; --line-strong-hc: #1B1433;
   --on-pastel: #1B1433; --on-pastel-inv: #FFFFFF;
-  --act: #6B3FE0; --act-on: #FFFFFF; --link: #5230C9; --gold: #F2B33D; --gold-2: #C98A12; --gold-3: #FFF6D8;
+  --act: #6B3FE0; --act-on: #FFFFFF; --act-soft: #E2DAFF; --act-ink: #4524B8; --link: #5230C9;
+  --lilac: #DCD3FF; --pink: #FFD9E7; --yellow: #FFE5A8; --sage: #D3EEDF; --sky: #D5E3FF; --orange: #FFDCC2; --gold: #F2B33D; --gold-2: #C98A12; --gold-3: #FFF6D8;
   --t-bg: #D9E6FF; --t-ink: #1E4A9C; --t-mk: #3A72F0;
   --l-bg: #CDEFE3; --l-ink: #12614B; --l-mk: #1FA67E;
   --f-bg: #F1EEF6; --f-ink: #554E6B; --f-mk: #8C84A3;
@@ -1266,7 +1267,7 @@ small.lstat { margin-top: .2rem; }
   --muted-n: #B7ADCF; --muted-hc: #E6E0F5;
   --line-n: #3A3154; --line-hc: #B7ADCF;
   --line-strong-n: #8F85AD; --line-strong-hc: #F6F2FF;
-  --act: #A58BFF; --act-on: #1B1433; --link: #C9B8FF; --gold: #F2C14E;
+  --act: #A58BFF; --act-on: #1B1433; --act-soft: #2E2360; --act-ink: #D2C6FF; --link: #C9B8FF; --gold: #F2C14E;
   --t-bg: #1E2F57; --t-ink: #C6D8FF; --t-mk: #7EA6FF;
   --l-bg: #163E33; --l-ink: #AEEBD6; --l-mk: #4FD1A5;
   --f-bg: #2A2540; --f-ink: #B7ADCF; --f-mk: #B7ADCF;
@@ -1285,7 +1286,7 @@ small.lstat { margin-top: .2rem; }
     --muted-n: #B7ADCF; --muted-hc: #E6E0F5;
     --line-n: #3A3154; --line-hc: #B7ADCF;
     --line-strong-n: #8F85AD; --line-strong-hc: #F6F2FF;
-    --act: #A58BFF; --act-on: #1B1433; --link: #C9B8FF; --gold: #F2C14E;
+    --act: #A58BFF; --act-on: #1B1433; --act-soft: #2E2360; --act-ink: #D2C6FF; --link: #C9B8FF; --gold: #F2C14E;
     --t-bg: #1E2F57; --t-ink: #C6D8FF; --t-mk: #7EA6FF;
     --l-bg: #163E33; --l-ink: #AEEBD6; --l-mk: #4FD1A5;
     --f-bg: #2A2540; --f-ink: #B7ADCF; --f-mk: #B7ADCF;
@@ -1512,3 +1513,37 @@ div.pass { cursor: default; }
   .hm-it { grid-template-columns: auto minmax(0, 1fr); }
   .hm-btns { grid-column: 1 / -1; justify-content: flex-end; }
 }
+/* ---------- Kiss & Cry nelle altre pagine ---------- */
+.kc .kel, .kc .kdayc { container-type: inline-size; }
+.kc .kel .kday:first-child { margin-top: 0; }
+.kc .kdayc { padding: 0; }
+.kc .kday-empty { padding: 1.1rem; }
+/* banner della modalità sviluppo: carta tenue, non un pastello forte */
+.kc .demo.dev { background: var(--surface-2); color: var(--ink); }
+.kc .demo a[aria-current] { background: var(--ink); color: var(--ink-on); }
+/* numeri riassuntivi (Statistiche): carte bianche, numero grande in Bricolage */
+.kc .stat, .kc .stats .stat:nth-child(n) { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.kc .stat > span { color: var(--muted); }
+.kc .stat > span .ic { background: var(--act-soft); color: var(--act-ink); }
+.kc .stat b small { color: var(--muted); }
+.kc .hb-t { background: var(--track); }
+.kc .hb-t i { background: var(--fill); }
+/* progressi: carta bianca con barra viola */
+.kc .sum-card { background: var(--surface); color: var(--ink); }
+.kc .sum-card .big-pct span { color: var(--muted); }
+.kc .bar { background: var(--track); }
+.kc .bar span, .kc .sum-card .bar span { background: var(--fill); }
+.kc .sum-card .bar { background: var(--track); }
+/* stato degli elementi: famiglia viola (il verde è solo per le lezioni), forma e icona restano diverse */
+.kc .st-ic.doing { background: var(--act-soft); color: var(--act-ink); border-color: var(--act); }
+.kc .st-ic.done { background: var(--act); color: var(--act-on); border-color: var(--act); }
+.kc .lvl { background: var(--surface-2); color: var(--ink); }
+/* righe con la data (lezioni dell'alunno, profilo): data su carta tenue */
+.kc .tr .date { background: var(--surface-2); color: var(--ink); }
+.kc .tr .date small { color: var(--muted); }
+.kc .help-ic, .kc .empty > .ic { background: var(--act-soft); color: var(--act-ink); }
+/* invito: il codice come un biglietto, bordo tratteggiato */
+.kc .bigcode { background: var(--surface-2); color: var(--ink); border: 2px dashed var(--line-strong); font-family: ui-monospace, monospace; }
+.kc .bigcode.tap small { color: var(--muted); }
+/* pannello appuntamento: riassunto con l'accento viola a sinistra */
+.kc .appt-sum { background: var(--surface); color: var(--ink); border-left: 4px solid var(--act); }

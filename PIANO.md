@@ -59,7 +59,8 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
   - tocco su un giorno del calendario: 1 appuntamento = si apre; di più = righe sotto la griglia; vuoto = Nuovo appuntamento (solo allenatrice);
   - scheda completata = festa a tutto schermo; pannelli con titolo e colori nuovi;
   - «Modifica la Home»: ognuno sceglie ordine e sezioni visibili (salvato sul telefono).
-  - Da fare: le altre pagine (Alunni, Calendario, Progressi, Profilo, Statistiche) nel nuovo stile, pagina `#/design` aggiornata, poi passaggio a tutti.
+  - Tutte le pagine in dev nel nuovo stile (Calendario, Statistiche, Progressi, dettaglio alunno, Invito, pannelli) e pagina `#/design` con il codice colori.
+  - Da fare: conferma di Matt sul telefono, poi passaggio a tutti (togliere la condizione `be.dev` da `kc()` e dalla classe `.kc`).
 
 ### Fase 2 – Kit grafico
 - Tavolozza colori per Adobe e Affinity (`.ase`) e per Procreate (`.swatches`).

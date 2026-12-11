@@ -1557,7 +1557,11 @@ div.pass { cursor: default; }
 .kc .sheet-panel input:not([type=checkbox]):not([type=radio]), .kc .sheet-panel select, .kc .sheet-panel textarea {
   padding: .5rem .75rem; margin-top: .2rem; border-radius: .75rem; background: var(--surface); }
 .kc .sheet-panel .btn.ghost { background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--ink); }
-.kc .sheet-panel .sheet-btns { position: sticky; bottom: -1px; z-index: 2; background: var(--surface); margin: .25rem -1rem 0; padding: .6rem 1rem .4rem; box-shadow: 0 -1px 0 var(--line); }
+/* Annulla/Salva fissi in fondo: il pannello non ha margine sotto (lì si vedeva il contenuto che scorre), lo spazio della barra di casa è nella fascia */
+.kc .sheet-panel { padding-bottom: 0; }
+.kc .sheet-panel .sheet-btns { position: sticky; bottom: 0; z-index: 2; background: var(--surface); margin: .25rem -1rem 0; padding: .6rem 1rem calc(env(safe-area-inset-bottom) + .75rem); box-shadow: 0 -1px 0 var(--line); }
+.kc .sheet-panel > :last-child:not(.sheet-btns) { margin-bottom: calc(env(safe-area-inset-bottom) + 1rem); }
+.kc .sheet-panel .search input[type=search] { padding-left: 2.6rem; }
 .kc .sheet-btns + .btn.del { margin-top: 1rem; }
 .kc .sheet-panel p.muted.small { margin: .25rem 0 .5rem; }
 /* pass: matrice ordinata, tutto centrato (avatar, con chi, dove) */

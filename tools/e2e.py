@@ -875,8 +875,8 @@ async def main():
           return out; }"""
         await p4.goto(B + "#/coach/calendario"); await p4.wait_for_timeout(300)
         await p4.click(".fab"); await p4.wait_for_timeout(300); await p4.click("#sheet details.more summary"); await p4.wait_for_timeout(150)
-        for kind in ["Allenamento", "Lezione"]:
-            await p4.click(f"#sheet .seg-opt:has-text('{kind}')"); await p4.wait_for_timeout(150)
+        for kind in ["tr", "les"]:
+            await p4.click(f"#sheet .seg-opt:has(input[value={kind}])"); await p4.wait_for_timeout(150)
             bad = await p4.evaluate(OVERLAP); assert not bad, ("parti sovrapposte nel pannello", kind, bad)
         await p4.keyboard.press("Escape"); await p4.wait_for_timeout(200)
         await p4.evaluate("document.documentElement.style.fontSize = ''")

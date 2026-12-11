@@ -2243,8 +2243,8 @@ function apptSheet({ date = addDays(1), kind = "tr", who = "" } = {}) {
   const studs = S.students;
   const f = openSheet({ title: "Nuovo appuntamento", body: `
     <fieldset class="seg"><legend>Che cosa</legend><div class="seg-opts">
-      <label class="seg-opt kind"><input type="radio" name="kind" value="tr" ${kind === "tr" ? "checked" : ""}>${icon("group")}<span>Allenamento di gruppo</span></label>
-      <label class="seg-opt kind"><input type="radio" name="kind" value="les" ${kind === "les" ? "checked" : ""}>${icon("user")}<span>Lezione privata</span></label>
+      <label class="seg-opt kind"><input type="radio" name="kind" value="tr" ${kind === "tr" ? "checked" : ""}>${icon("group")}<span>${kc() ? "Allenamento" : "Allenamento di gruppo"}</span></label>
+      <label class="seg-opt kind"><input type="radio" name="kind" value="les" ${kind === "les" ? "checked" : ""}>${icon("user")}<span>${kc() ? "Privata" : "Lezione privata"}</span></label>
     </div></fieldset>
     <div class="two"><label>Data<input type="date" name="date" required min="${today()}" value="${esc(date)}"></label>
       <label>Ora<input type="time" name="time" value="${kind === "les" ? "16:00" : ""}"></label></div>

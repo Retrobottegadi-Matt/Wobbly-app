@@ -220,11 +220,13 @@ HELP["c-home-kc"] = [
   ["feat", "calendar", "Prossimo appuntamento", "Il biglietto con il primo appuntamento in programma: ora, con chi e dove. Toccalo per cambiarlo o eliminarlo."],
   ["next", "clock", "Prossimi appuntamenti", "Gli appuntamenti successivi, divisi per giorno. «Tutti» apre il calendario."],
   ["stats", "chart", "I numeri", "La media dei progressi degli alunni, quanti sono e quanti hanno usato la scheda negli ultimi 7 giorni. «Tutte le statistiche» apre la pagina con tutti i numeri."],
+  ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
   ...HELP["c-home"].filter(([k]) => !["stats", "inbox", "feat", "next"].includes(k)),
 ];
 HELP["s-oggi-kc"] = [
   ["perte", "gift", "Per te", "L'ultimo sticker che hai ricevuto. Toccalo per rivederlo."],
   ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono i tuoi appuntamenti alla loro ora: azzurro allenamento, verde lezione privata. Tocca un giorno per vedere cosa c'è. Le frecce cambiano settimana."],
   ["next", "calendar", "In arrivo", "Il biglietto con il tuo prossimo allenamento o lezione privata: ora, con chi e dove. Tocca una lezione per vederla o disdirla."],
+  ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
   ...HELP["s-oggi"].filter(([k]) => !["week", "feat", "next"].includes(k)),
 ];

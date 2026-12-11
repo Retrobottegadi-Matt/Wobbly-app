@@ -65,6 +65,21 @@ async def main():
         await cols.nth(one).click(); await pg.wait_for_timeout(450)
         assert await pg.locator("#sheet [role=dialog]").count() == 1, "un solo appuntamento: si apre subito"
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(450)
+        MIN0 = """() => [...document.querySelectorAll('main button, main .btn')].filter(e => e.offsetParent !== null)
+            .map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.width > 0 && (r.height < 43.5 || r.width < 43.5)).map(([e, r]) => e.className + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))"""
+        # Home su misura: frecce, nascondi, ordine salvato su questo telefono; Fine torna alla Home
+        SECTS = "[...document.querySelectorAll('main > .sect')].map(e => e.dataset.help)"
+        await pg.click("[data-act=hm-edit]"); await pg.wait_for_timeout(250)
+        assert await pg.locator(".hm-list > li").count() == 4 and await pg.locator(".dock .fab").count() == 0
+        small = await pg.evaluate(MIN0); assert not small, ("modifica la Home", small)
+        await pg.click("[data-act=hm-move][data-id=stats][data-d='-1']"); await pg.wait_for_timeout(200)
+        assert await pg.evaluate("document.activeElement.dataset.id") == "stats", "il focus resta sulla freccia"
+        await pg.click("[data-act=hm-vis][data-id=cal]"); await pg.wait_for_timeout(200)
+        assert await pg.locator("[data-act=hm-vis][data-id=inbox]").count() == 0, "Da confermare non si nasconde"
+        await pg.click("[data-act=hm-done]"); await pg.wait_for_timeout(250)
+        assert await pg.evaluate(SECTS) == ["inbox", "stats", "next"], await pg.evaluate(SECTS)
+        await pg.click("[data-act=hm-edit]"); await pg.click("[data-act=hm-reset]"); await pg.click("[data-act=hm-done]"); await pg.wait_for_timeout(250)
+        assert await pg.evaluate(SECTS) == ["inbox", "cal", "next", "stats"]
         await pg.click("[data-act=wk-move][data-d='1']"); await pg.wait_for_timeout(200)
         assert await pg.locator(".wk-c.today").count() == 0 and not await pg.locator("[data-act=wk-move][data-d='-1']").is_disabled()
         await pg.click("[data-act=wk-move][data-d='-1']"); await pg.wait_for_timeout(200)

@@ -52,7 +52,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   fonts/           Inter e Bricolage Grotesque (woff2 latin variabili, OFL in fonts/OFL.txt): solo per lo stile Kiss & Cry (?dev), mai da CDN
   config.js        firebaseConfig; se apiKey inizia con "INSERISCI" → modalità demo
   style.css        design system a token CSS (:root), v10: crema caldo, blu cobalto (--blue, carta in evidenza .feat con grana --grain e "sole" giallo), pastelli caldi (giallo/pesca in --pink/pervinca in --lilac/salvia/azzurro/arancio), barra in basso scura (--nav-*); tema chiaro e scuro "notte blu"; animazioni in fondo al file
-  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v53); i file nuovi vanno anche in FILES (eccezione voluta: `fonts/`, solo per lo stile in prova in ?dev; li salva in cache il fetch al primo uso)
+  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v54); i file nuovi vanno anche in FILES (eccezione voluta: `fonts/`, solo per lo stile in prova in ?dev; li salva in cache il fetch al primo uso)
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)
@@ -137,6 +137,7 @@ tools/genera-esempi.mjs  rigenera esempio-alunni.json
 ## Kiss & Cry (Fase 1 di PIANO.md, 11/12/2026, solo modalità sviluppo)
 - `main()` mette la classe `kc` su `<html>` quando `be.dev`; `kc()` in app.js. Token in `:root.kc` + due blocchi scuri identici in fondo a `style.css` (`--act`, `--t-*` allenamento, `--l-*` lezione, `--f-*` libero, `--g-*` festa, `--*-mk-x` segni nella colonna di oggi). Niente esadecimali fuori dai token.
 - `renderCoachHomeKC()`, `studentTodayKC()`; componenti `weekCal()` (colonne orarie, `S.wk` settimana, `S.wkSel` giorno aperto, azioni `wk-move` (data-d ±1)/`wk-day`), `passCard()` (prossimo appuntamento), `kapRow()`/`dayCards()`, `kpill()`, `kreqRow()`, `party()` (scheda completata a tutto schermo, al posto di `celebrate()` in dev).
+- Home su misura (richiesta di Matt dell'11/12): «Modifica la Home» in fondo alla Home (allenatrice e alunno) → `homeEditor()`: sezioni come tessere (`ul[data-drag=home]`, tieni premuto e trascina con drag.js; frecce `hm-move`; spunta `hm-vis` per nasconderle, tranne Da confermare e La tua scheda; `hm-reset`, `hm-done`). Ordine e sezioni nascoste in `localStorage.pg_home = {c|s: {order, hide}}`, solo su questo telefono (`HOME_BLOCKS`, `homeBody()`). Cambiando pagina si esce dalla modifica.
 - Con poco spazio (container query 20rem su `.sect > .plain`) pass e righe si impilano. In e2e la Home e l'Oggi in dev sono già quelli nuovi.
 
 ## Modello dati (Firestore)

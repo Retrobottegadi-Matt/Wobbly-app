@@ -57,7 +57,8 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
   - Home allenatrice: Da confermare → Calendario della settimana a colonne orarie → Prossimi appuntamenti (pass di gara + giorni) → I numeri;
   - Oggi alunno: Per te (ultimo sticker) → Calendario → In arrivo (pass) → Lezioni private → La tua scheda;
   - tocco su un giorno del calendario: 1 appuntamento = si apre; di più = righe sotto la griglia; vuoto = Nuovo appuntamento (solo allenatrice);
-  - scheda completata = festa a tutto schermo; pannelli con titolo e colori nuovi.
+  - scheda completata = festa a tutto schermo; pannelli con titolo e colori nuovi;
+  - «Modifica la Home»: ognuno sceglie ordine e sezioni visibili (salvato sul telefono).
   - Da fare: le altre pagine (Alunni, Calendario, Progressi, Profilo, Statistiche) nel nuovo stile, pagina `#/design` aggiornata, poi passaggio a tutti.
 
 ### Fase 2 – Kit grafico

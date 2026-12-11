@@ -324,6 +324,7 @@ async function main() {
 let lastCode = null;
 const isCode = (x) => /^[A-Z0-9]{12}$/.test(x || "");
 function route() {
+  S.homeEdit = ""; // cambiando pagina si esce da "Modifica la Home" (le scelte sono già salvate)
   clearSubs();
   endTour(false);
   closeSheet();
@@ -623,6 +624,7 @@ function stickerCheck() {
 }
 
 function renderStudent(view = "oggi") {
+  if (isDragging()) { S.pendingRender = () => renderStudent(view); return; }
   const s = S.student;
   const page = view === "impara" && S.learn ? "s-lezione" : `s-${view}`;
   // Impara non dipende dai dati dell'alunno: un aggiornamento (sticker, scheda) non ridisegna la pagina né le tracce animate
@@ -755,6 +757,7 @@ function progRow(i, mode, k, n) {
 }
 // nuovo ordine dopo un trascinamento: la scheda intera, oppure le sole posizioni di un gruppo dei progressi
 async function applyOrder(kind, group, ids, id, to) {
+  if (kind === "home") return homeMove(ids, id, to);
   const s = cur();
   if (!s) return;
   if (kind === "plan") {
@@ -1077,30 +1080,85 @@ function weekCal(items, coach) {
     <p class="wk-lg" aria-hidden="true"><span><i class="b-t"></i>Allenamento</span><span><i class="b-l"></i>Lezione</span>${coach ? `<span><i class="b-f"></i>Libero</span>` : ""}</p></div>`;
 }
 const wkRedraw = () => (S.page === "c-home" ? renderCoachHome() : S.student ? renderStudent("oggi") : null);
+// Home su misura: ognuno sceglie l'ordine delle sezioni e quali vedere (salvato solo su questo telefono, pg_home).
+// "Modifica la Home": tieni premuto e trascina (drag.js) oppure frecce Su/Giù; spunta = mostrata.
+// Da confermare e La tua scheda non si possono nascondere.
+const LS_HOME = "pg_home";
+const HOME_BLOCKS = {
+  c: [["inbox", "bell", "Da confermare", "Richieste e disdette delle lezioni private. Compare solo quando ce ne sono.", true],
+    ["cal", "calendar", "Calendario", "La settimana a colonne orarie."],
+    ["next", "clock", "Prossimi appuntamenti", "Il pass del prossimo e i giorni dopo."],
+    ["stats", "chart", "I numeri", "Media dei progressi, alunni attivi, statistiche."]],
+  s: [["perte", "gift", "Per te", "L'ultimo sticker ricevuto. Compare solo per due settimane."],
+    ["cal", "calendar", "Calendario", "La tua settimana a colonne orarie."],
+    ["next", "clock", "In arrivo", "Il pass del tuo prossimo appuntamento."],
+    ["priv", "user", "Lezioni private", "Lezioni prenotate e richieste. Compare solo se fai lezioni private."],
+    ["plan", "check", "La tua scheda", "Gli esercizi da spuntare.", true]],
+};
+function homePrefs(r) {
+  let o = {};
+  try { o = (JSON.parse(localStorage.getItem(LS_HOME)) || {})[r] || {}; } catch { o = {}; }
+  const ids = HOME_BLOCKS[r].map((x) => x[0]), order = (o.order || []).filter((k) => ids.includes(k));
+  return { order: [...order, ...ids.filter((k) => !order.includes(k))], hide: (o.hide || []).filter((k) => ids.includes(k) && !HOME_BLOCKS[r].find((x) => x[0] === k)[4]) };
+}
+function saveHome(r, p) {
+  try { const all = JSON.parse(localStorage.getItem(LS_HOME) || "{}") || {}; all[r] = p; localStorage.setItem(LS_HOME, JSON.stringify(all)); } catch { /* vale finché l'app è aperta */ }
+  S.homeMem = { ...(S.homeMem || {}), [r]: p };
+}
+const homeOf = (r) => (S.homeMem && S.homeMem[r]) || homePrefs(r);
+const homeRole = () => (S.page === "c-home" ? "c" : "s");
+// le sezioni nell'ordine scelto (blocks: { id: html }, html vuoto = in questo momento non c'è)
+const homeBody = (r, blocks) => { const p = homeOf(r); return p.order.filter((k) => !p.hide.includes(k)).map((k) => blocks[k] || "").join(""); };
+const homeEditBtn = () => `<button type="button" class="btn ghost wide hm-open" data-act="hm-edit" data-help="hmedit">${icon("edit")} Modifica la Home</button>`;
+function homeEditor(r) {
+  const p = homeOf(r), n = p.order.length, by = Object.fromEntries(HOME_BLOCKS[r].map((x) => [x[0], x]));
+  return `<section class="sect hm-ed" aria-labelledby="hHm"><div class="sec-h out"><h2 id="hHm">Modifica la Home</h2></div>
+    <p class="hm-tip">Tieni premuto e trascina una sezione per cambiare l'ordine, oppure usa le frecce. Togli la spunta per nasconderla.</p>
+    <ul class="hm-list" data-drag="home">${p.order.map((k, i) => { const [, ic, t, d, fixed] = by[k], off = p.hide.includes(k);
+      return `<li data-id="${k}" class="card hm-it${off ? " off" : ""}"><span class="hm-grip" aria-hidden="true">${icon("reorder")}</span>
+        <span class="hm-ic" aria-hidden="true">${icon(ic)}</span><span class="txt"><b>${t}</b><small>${off ? "Nascosta · " : ""}${d}</small></span>
+        <span class="hm-btns" data-nodrag>
+          <button type="button" class="icon" data-act="hm-move" data-id="${k}" data-d="-1" aria-label="Sposta su: ${t}"${i ? "" : " disabled"}>${icon("up")}</button>
+          <button type="button" class="icon" data-act="hm-move" data-id="${k}" data-d="1" aria-label="Sposta giù: ${t}"${i < n - 1 ? "" : " disabled"}>${icon("down")}</button>
+          ${fixed ? "" : `<button type="button" class="icon hm-vis" data-act="hm-vis" data-id="${k}" aria-pressed="${!off}" aria-label="Mostra nella Home: ${t}">${off ? "" : icon("check")}</button>`}</span></li>`; }).join("")}</ul>
+    <div class="hm-foot"><button type="button" class="btn ghost" data-act="hm-reset">${icon("refresh")} Ordine iniziale</button>
+      <button type="button" class="btn" data-act="hm-done">${icon("check")} Fine</button></div></section>`;
+}
 function renderCoachHomeKC() {
+  if (isDragging()) { S.pendingRender = () => renderCoachHome(); return; }
   const list = S.students, n = list.length;
   const avg = n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0;
   const since = Date.now() - 7 * 86400000;
   const active = list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length;
   const items = coachItems(), first = items[0], next = items.slice(1, 4), box = S.metaErr ? [] : inbox();
   S.page = "c-home";
+  const blocks = {
+    inbox: box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
+      <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : "",
+    cal: sect("hCal", "Calendario", weekCal(items, true), `<a class="more" href="#/coach/calendario">Mese${icon("chevron")}</a>`, "plain kcal"),
+    next: sect("hNext", "Prossimi appuntamenti", first ? `${passCard(first, true)}${dayCards(next)}`
+        : `<div class="card">${empty("calendar", "Nessun appuntamento in programma", "Tocca + per aggiungerne uno.")}</div>`,
+      items.length > 4 ? `<a class="more" href="#/coach/calendario">Tutti${icon("chevron")}</a>` : "", "plain"),
+    stats: `<section class="sect" aria-labelledby="hNum" data-help="stats"><div class="sec-h out"><h2 id="hNum">I numeri</h2></div>
+      <div class="card knum"><p class="knum-k">Media progressi degli alunni</p>
+        <p class="knum-big">${n ? `<span data-count="${avg}">${avg}</span><small>%</small>` : "–"}</p>
+        <div class="track" aria-hidden="true"><i style="width:${avg}%"></i></div>
+        <ul class="duo"><li class="stat"><b><span data-count="${n}">${n}</span></b><span>${n === 1 ? "alunno" : "alunni"}</span></li>
+          <li class="stat"><b><span data-count="${active}">${active}</span> su ${n}</b><span>attivi negli ultimi 7 giorni</span></li></ul>
+        <a class="krow" href="#/coach/statistiche">Tutte le statistiche${icon("chevron", "chev")}</a></div></section>`,
+  };
   paint(`${demoBanner()}
   ${coachTop(S.meta.coach ? `Ciao, ${esc(S.meta.coach)}` : "Oggi", longToday())}
   ${metaWarn()}
-  ${box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
-    <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : ""}
-  ${sect("hCal", "Calendario", weekCal(items, true), `<a class="more" href="#/coach/calendario">Mese${icon("chevron")}</a>`, "plain kcal")}
-  ${sect("hNext", "Prossimi appuntamenti", first ? `${passCard(first, true)}${dayCards(next)}`
-      : `<div class="card">${empty("calendar", "Nessun appuntamento in programma", "Tocca + per aggiungerne uno.")}</div>`,
-    items.length > 4 ? `<a class="more" href="#/coach/calendario">Tutti${icon("chevron")}</a>` : "", "plain")}
-  <section class="sect" aria-labelledby="hNum" data-help="stats"><div class="sec-h out"><h2 id="hNum">I numeri</h2></div>
-    <div class="card knum"><p class="knum-k">Media progressi degli alunni</p>
-      <p class="knum-big">${n ? `<span data-count="${avg}">${avg}</span><small>%</small>` : "–"}</p>
-      <div class="track" aria-hidden="true"><i style="width:${avg}%"></i></div>
-      <ul class="duo"><li class="stat"><b><span data-count="${n}">${n}</span></b><span>${n === 1 ? "alunno" : "alunni"}</span></li>
-        <li class="stat"><b><span data-count="${active}">${active}</span> su ${n}</b><span>attivi negli ultimi 7 giorni</span></li></ul>
-      <a class="krow" href="#/coach/statistiche">Tutte le statistiche${icon("chevron", "chev")}</a></div></section>
-  ${bnav("", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+  ${S.homeEdit === "c" ? homeEditor("c") : `${homeBody("c", blocks)}${homeEditBtn()}`}
+  ${bnav("", S.metaErr || S.homeEdit === "c" ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+}
+function homeMove(ids, id, to) {
+  const r = homeRole(), p = homeOf(r);
+  saveHome(r, { ...p, order: ids });
+  pendingFocus = `[data-act="hm-move"][data-id="${id}"][data-d="-1"]`; flashSel = `li[data-id="${id}"]`;
+  wkRedraw();
+  toast(`${HOME_BLOCKS[r].find((x) => x[0] === id)[2]}: posizione ${to + 1} di ${ids.length}`);
 }
 // richiesta o disdetta: chi, quando, e i pulsanti grandi sotto
 function kreqRow({ kind, s, t }) {
@@ -1115,18 +1173,22 @@ function studentTodayKC(s) {
   const plan = s.plan || [], done = checksDone(s), items = studentItems(s), first = items[0];
   const stk = myStickers(s)[0], fresh = stk && Date.now() - stk.at < 14 * 86400000;
   const p = plan.length ? Math.round((done / plan.length) * 100) : 0;
-  return `${head(`Ciao, ${esc(s.name)}`, longToday(), helpBtn())}
-    ${fresh ? `<section class="sect" aria-labelledby="hPerte" data-help="perte"><div class="sec-h out"><h2 id="hPerte">${icon("bell")}Per te</h2></div>
+  const top = head(`Ciao, ${esc(s.name)}`, longToday(), helpBtn());
+  if (S.homeEdit === "s") return `${top}${homeEditor("s")}`;
+  const blocks = {
+    perte: fresh ? `<section class="sect" aria-labelledby="hPerte" data-help="perte"><div class="sec-h out"><h2 id="hPerte">${icon("bell")}Per te</h2></div>
       <button class="card kstk" data-act="s-stk" data-id="${stk.id}"><span class="kstk-i" aria-hidden="true">${sticker(stk.k)}</span>
-        <span class="kstk-x"><b>${cref("La")} ti ha mandato uno sticker</b><small>“${esc(stk.msg || STICKER_MSG[stk.k])}” · ${fmtWhen(stk.at)}</small></span>${icon("chevron", "chev")}</button></section>` : ""}
-    ${sect("hCal", "Calendario", weekCal(items, false), "", "plain kcal")}
-    ${first ? sect("hNext", "In arrivo", passCard(first, false), "", "plain") : ""}
-    ${s.priv ? sect("hPriv", "Lezioni private", privBox(s)) : ""}
-    ${sect("hScheda", "La tua scheda", plan.length
+        <span class="kstk-x"><b>${cref("La")} ti ha mandato uno sticker</b><small>“${esc(stk.msg || STICKER_MSG[stk.k])}” · ${fmtWhen(stk.at)}</small></span>${icon("chevron", "chev")}</button></section>` : "",
+    cal: sect("hCal", "Calendario", weekCal(items, false), "", "plain kcal"),
+    next: first ? sect("hNext", "In arrivo", passCard(first, false), "", "plain") : "",
+    priv: s.priv ? sect("hPriv", "Lezioni private", privBox(s)) : "",
+    plan: sect("hScheda", "La tua scheda", plan.length
       ? `<div class="kprog"><p><b>${done} su ${plan.length}</b> esercizi fatti</p><div class="track" aria-hidden="true"><i style="width:${p}%"></i></div></div>
         <ul class="checks">${plan.map((x) => checkRow(x, s.checks && s.checks[x.id], "student")).join("")}</ul>
         ${done ? `<button class="btn ghost wide" data-act="s-reset">${icon("refresh")} Ricomincia la scheda</button>` : ""}`
-      : empty("skate", "Scheda in arrivo", `${cref("La")} non l'ha ancora preparata.`))}`;
+      : empty("skate", "Scheda in arrivo", `${cref("La")} non l'ha ancora preparata.`)),
+  };
+  return `${top}${homeBody("s", blocks)}${homeEditBtn()}`;
 }
 // scheda completata: festa a tutto schermo (riflettore, medaglia, scintille), Continua o Esc per chiudere
 function party() {
@@ -1602,7 +1664,7 @@ function a11ySheet() {
 // ---------------------------------------------------------- azioni
 const curCode = () => location.hash.split("/")[2];
 const cur = () => findStudent(curCode());
-const KEEP_FOCUS = new Set(["wk-day", "wk-move", "s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-cal-m", "c-cal-view"]);
+const KEEP_FOCUS = new Set(["wk-day", "wk-move", "hm-move", "hm-vis", "s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-cal-m", "c-cal-view"]);
 
 async function onClick(e) {
   const el = e.target.closest("[data-act]");
@@ -1953,6 +2015,22 @@ const ACTIONS = {
   },
   // calendario della settimana (Kiss & Cry, solo modalità sviluppo)
   "wk-move"(el) { S.wk = Math.min(Math.max((S.wk || 0) + Number(el.dataset.d), 0), WK_MAX); S.wkSel = ""; wkRedraw(); },
+  // Home su misura (Kiss & Cry, solo modalità sviluppo)
+  "hm-edit"() { S.homeEdit = homeRole(); wkRedraw(); requestAnimationFrame(() => { const h = document.getElementById("hHm"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: false }); } }); },
+  "hm-done"() { S.homeEdit = ""; wkRedraw(); window.scrollTo(0, 0); ok("Home salvata"); },
+  "hm-reset"() { const r = homeRole(); saveHome(r, { order: HOME_BLOCKS[r].map((x) => x[0]), hide: [] }); wkRedraw(); ok("Ordine iniziale"); },
+  "hm-move"(el) {
+    const r = homeRole(), p = homeOf(r), ids = [...p.order], i = ids.indexOf(el.dataset.id), j = i + Number(el.dataset.d);
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    saveHome(r, { ...p, order: ids }); wkRedraw();
+    toast(`${HOME_BLOCKS[r].find((x) => x[0] === el.dataset.id)[2]}: posizione ${j + 1} di ${ids.length}`);
+  },
+  "hm-vis"(el) {
+    const r = homeRole(), p = homeOf(r), k = el.dataset.id, off = p.hide.includes(k);
+    saveHome(r, { ...p, hide: off ? p.hide.filter((x) => x !== k) : [...p.hide, k] }); wkRedraw();
+    toast(`${HOME_BLOCKS[r].find((x) => x[0] === k)[2]}: ${off ? "mostrata" : "nascosta"}`);
+  },
   "wk-day"(el) {
     const d = el.dataset.d, list = (S.wkItems || []).filter((x) => x.t.date === d), coach = S.page === "c-home";
     if (!list.length) { if (coach && !S.metaErr) apptSheet({ date: d }); return; }

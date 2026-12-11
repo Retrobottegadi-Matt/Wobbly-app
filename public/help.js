@@ -212,3 +212,19 @@ export function endTour(focusBack = true) {
     if (el) el.focus({ preventScroll: true });
   }
 }
+
+// Kiss & Cry (solo modalità sviluppo): Home allenatrice e Oggi dell'alunno rifatte
+HELP["c-home-kc"] = [
+  ["inbox", "user", "Da confermare", "Le richieste di lezione privata e le disdette degli alunni. Tocca Conferma o Rifiuta: l'alunno vede la risposta nella sua app."],
+  ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono gli appuntamenti alla loro ora: azzurro allenamento, verde lezione privata, tratteggiato orario libero. Tocca un giorno: se ha un appuntamento si apre, se ne ha di più li vedi sotto, se è vuoto ne aggiungi uno. Le frecce cambiano settimana, «Mese» apre il calendario."],
+  ["feat", "calendar", "Prossimo appuntamento", "Il biglietto con il primo appuntamento in programma: ora, con chi e dove. Toccalo per cambiarlo o eliminarlo."],
+  ["next", "clock", "Prossimi appuntamenti", "Gli appuntamenti successivi, divisi per giorno. «Tutti» apre il calendario."],
+  ["stats", "chart", "I numeri", "La media dei progressi degli alunni, quanti sono e quanti hanno usato la scheda negli ultimi 7 giorni. «Tutte le statistiche» apre la pagina con tutti i numeri."],
+  ...HELP["c-home"].filter(([k]) => !["stats", "inbox", "feat", "next"].includes(k)),
+];
+HELP["s-oggi-kc"] = [
+  ["perte", "gift", "Per te", "L'ultimo sticker che hai ricevuto. Toccalo per rivederlo."],
+  ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono i tuoi appuntamenti alla loro ora: azzurro allenamento, verde lezione privata. Tocca un giorno per vedere cosa c'è. Le frecce cambiano settimana."],
+  ["next", "calendar", "In arrivo", "Il biglietto con il tuo prossimo allenamento o lezione privata: ora, con chi e dove. Tocca una lezione per vederla o disdirla."],
+  ...HELP["s-oggi"].filter(([k]) => !["week", "feat", "next"].includes(k)),
+];

@@ -51,6 +51,14 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
 - Si lavora nella pagina `#/design` e in una versione `?dev` dell'app, da confrontare con quella attuale.
 - Prima di scrivere codice: 2–3 proposte visive tra cui Matt sceglie, come per lo stile v11.
 - Accessibilità invariata (contrasto, 44 px, testo grande, tema scuro): i test restano obbligatori.
+- **Stato (11/12):** scelta di Matt = **Kiss & Cry** (tavole nell'artefatto "Wobbly – proposte fase 1"). Prima parte nell'app, solo in `?dev` (classe `.kc` su `<html>`):
+  - Bricolage Grotesque (titoli e numeri) + Inter (resto), in `public/fonts/` (OFL), scaricati solo da chi usa lo stile nuovo;
+  - codice colori: viola azione, azzurro allenamento, verde acqua lezione privata, tratteggio orario libero, oro festa, rosso solo errori, notte testo/pulsante/oggi; sfondo sfumato con grana;
+  - Home allenatrice: Da confermare → Calendario della settimana a colonne orarie → Prossimi appuntamenti (pass di gara + giorni) → I numeri;
+  - Oggi alunno: Per te (ultimo sticker) → Calendario → In arrivo (pass) → Lezioni private → La tua scheda;
+  - tocco su un giorno del calendario: 1 appuntamento = si apre; di più = righe sotto la griglia; vuoto = Nuovo appuntamento (solo allenatrice);
+  - scheda completata = festa a tutto schermo; pannelli con titolo e colori nuovi.
+  - Da fare: le altre pagine (Alunni, Calendario, Progressi, Profilo, Statistiche) nel nuovo stile, pagina `#/design` aggiornata, poi passaggio a tutti.
 
 ### Fase 2 – Kit grafico
 - Tavolozza colori per Adobe e Affinity (`.ase`) e per Procreate (`.swatches`).

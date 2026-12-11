@@ -11,6 +11,21 @@ const COLORS = ["--bg", "--surface", "--surface-2", "--ink", "--ink-on", "--mute
   "--lilac", "--yellow", "--pink", "--sage", "--sky", "--orange", "--on-pastel", "--on-pastel-inv", "--blue", "--blue-2", "--on-blue",
   "--nav-bg", "--nav-ink", "--nav-on", "--nav-on-ink", "--nav-line", "--danger-bg", "--danger-ink", "--ok-ink", "--focus"];
 
+// Kiss & Cry (solo modalità sviluppo, classe .kc): codice colori "un colore, un significato"
+const kcOn = () => document.documentElement.classList.contains("kc");
+const KC_COLORS = ["--act", "--act-on", "--act-soft", "--act-ink", "--link", "--t-bg", "--t-ink", "--t-mk", "--l-bg", "--l-ink", "--l-mk",
+  "--f-bg", "--f-ink", "--f-mk", "--g-bg", "--g-ink", "--gold", "--track", "--fill"];
+const KC_PAIRS = [
+  ["--act-on", "--act", 4.5, "Azione: numero delle richieste, spunta fatta"], ["--act-ink", "--act-soft", 4.5, "Elemento in corso"],
+  ["--link", "--surface", 4.5, "Link su carta"], ["--link", "--bg", 4.5, "Link su sfondo"],
+  ["--t-ink", "--t-bg", 4.5, "Allenamento (etichetta)"], ["--l-ink", "--l-bg", 4.5, "Lezione privata (etichetta)"],
+  ["--f-ink", "--surface", 4.5, "Orario libero (etichetta tratteggiata)"], ["--g-ink", "--g-bg", 4.5, "Festa (traguardi)"],
+  ["--t-mk", "--surface", 3, "Blocco allenamento nel calendario"], ["--l-mk", "--surface", 3, "Blocco lezione nel calendario"],
+  ["--f-mk", "--surface", 3, "Bordo dell'orario libero"], ["--fill", "--track", 3, "Barra di avanzamento"],
+];
+const colors = () => (kcOn() ? [...COLORS, ...KC_COLORS] : COLORS);
+const pairs = () => (kcOn() ? [...PAIRS.filter(([fg, bg]) => !["--blue", "--on-blue"].includes(fg) && bg !== "--blue"), ...KC_PAIRS] : PAIRS);
+
 // coppie (testo, sfondo, soglia WCAG): 4.5 per testo normale, 3 per elementi UI / testo grande
 const PAIRS = [
   ["--ink", "--bg", 4.5, "Testo su sfondo"], ["--ink", "--surface", 4.5, "Testo su carta"], ["--ink", "--surface-2", 4.5, "Testo su riquadro"],
@@ -69,14 +84,14 @@ export function renderDesign($root) {
   prefs.vars = prefs.vars || {};
   const a11y = loadA11y();
 
-  const contrastRows = () => PAIRS.map(([fg, bg, min, label]) => {
+  const contrastRows = () => pairs().map(([fg, bg, min, label]) => {
     const r = ratio(fg, bg), ok = r >= min;
     return `<tr><td>${esc(label)}<br><code>${fg}</code> su <code>${bg}</code></td>
       <td style="background:var(${bg});color:var(${fg});padding:.4rem .6rem;font-weight:700">Aa</td>
       <td class="${ok ? "ok" : "ko"}">${r.toFixed(2)}:1 ${ok ? icon("check") : icon("close")}<span class="sr">${ok ? "sufficiente" : "insufficiente"}</span> <small>min ${min}</small></td></tr>`;
   }).join("");
 
-  const tokenRows = COLORS.map((v) => `<div class="tok"><span class="sw" style="background:var(${v})" aria-hidden="true"></span>
+  const tokenRows = colors().map((v) => `<div class="tok"><span class="sw" style="background:var(${v})" aria-hidden="true"></span>
     <div class="ed"><div><code>${v}</code><small data-hex="${v}">${toHex(v)}</small></div>
       <input type="color" data-var="${v}" value="${toHex(v)}" aria-label="Modifica ${v}"></div></div>`).join("");
 
@@ -95,7 +110,7 @@ export function renderDesign($root) {
 
   $root.innerHTML = `<div class="ds">
   <header class="top back"><a href="#/coach" class="icon" aria-label="Esci dalla pagina design">${icon("back")}</a>
-    <div class="grow"><p class="eyebrow">Solo modalità sviluppo · stile v11</p><h1>Design system</h1></div></header>
+    <div class="grow"><p class="eyebrow">Solo modalità sviluppo · ${kcOn() ? "stile Kiss & Cry" : "stile v11"}</p><h1>Design system</h1></div></header>
   <p class="muted">Ogni voce mostra il nome reale del token o della classe. Per una modifica precisa scrivi, ad esempio:
     “<code>--lilac</code> più chiaro” o “<code>.btn.ghost</code> con bordo più sottile”. Gli esempi usano il markup vero dell'app.</p>
 
@@ -227,7 +242,7 @@ export function renderDesign($root) {
   const refresh = () => {
     document.getElementById("dsContrast").innerHTML = contrastRows();
     $root.querySelectorAll("[data-hex]").forEach((e) => { e.textContent = toHex(e.dataset.hex); });
-    $root.querySelectorAll(".tok .sw").forEach((e, i) => { e.style.background = `var(${COLORS[i]})`; });
+    $root.querySelectorAll(".tok .sw").forEach((e, i) => { e.style.background = `var(${colors()[i]})`; });
     $root.querySelectorAll("input[data-var]").forEach((e) => { e.value = toHex(e.dataset.var); });
   };
 

@@ -303,6 +303,7 @@ async function main() {
   if (c || new URLSearchParams(location.search).has("dev")) {
     history.replaceState(null, "", location.pathname + location.hash);
   }
+  document.documentElement.classList.toggle("kc", !!be.dev); // stile Kiss & Cry: per ora solo in modalità sviluppo
   if (be.dev) applyDevVars();
   window.addEventListener("ds-toast", (e) => toast(e.detail));
   window.addEventListener("ds-sheet", () => openSheet({ title: "Esempio di pannello", focus: "input",
@@ -583,7 +584,7 @@ function showIntro(r, opener = null) {
       <div class="intro-dots" aria-hidden="true">${slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
       <div class="sheet-btns">${i ? `<button type="button" class="btn ghost" data-in="prev">Indietro</button>` : `<span></span>`}
         <button type="button" class="btn" data-in="next">${last ? "Inizia" : "Avanti"}</button></div>
-      ${last && (HELP[S.page] || []).some(([k]) => $root.querySelector(`[data-help="${k}"]`)) ? `<button type="button" class="btn ghost wide" data-in="show">${icon("help")} Mostrami sulla pagina</button>` : ""}
+      ${last && helpFor().some(([k]) => $root.querySelector(`[data-help="${k}"]`)) ? `<button type="button" class="btn ghost wide" data-in="show">${icon("help")} Mostrami sulla pagina</button>` : ""}
     </div>`;
     box.querySelector("#introT").focus({ preventScroll: true });
   };
@@ -646,7 +647,8 @@ function renderStudent(view = "oggi") {
       ${beta() ? `<li><button type="button" class="mi" data-act="intro" data-help="intro">${icon("help")}<span>Rivedi la presentazione</span>${icon("chevron", "chev")}</button></li>` : ""}
       <li><button type="button" class="mi danger-row" data-act="s-logout" aria-describedby="logoutHelp">${icon("logout")}<span>Scollega questo telefono</span></button>
         <small class="mi-help" id="logoutHelp">Per rientrare ti servirà di nuovo il codice dell'invito.</small></li></ul>`, "", "plain")}`;
-  } else {
+  } else if (kc()) body = studentTodayKC(s);
+  else {
     const plan = s.plan || [], done = checksDone(s);
     const up = studentAgenda(s), first = up[0], next = up.slice(1, 3);
     body = `${head(`Ciao, ${esc(s.name)}`, longToday(), helpBtn())}
@@ -933,6 +935,7 @@ function inboxRow({ kind, s, t }) {
 
 // ---------------------------------------------------------- Home (dashboard)
 function renderCoachHome() {
+  if (kc()) return renderCoachHomeKC();
   const list = S.students, n = list.length;
   const avg = n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0;
   const since = Date.now() - 7 * 86400000;
@@ -956,6 +959,189 @@ function renderCoachHome() {
       : empty("calendar", "Nessun allenamento in programma", "Tocca + per aggiungerne uno."),
     next.length ? `<a class="more" href="#/coach/calendario">Vedi tutti</a>` : "")}
   ${bnav("", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+}
+
+// ---------------------------------------------------------- Kiss & Cry (Fase 1 di PIANO.md, solo modalità sviluppo)
+// Stile nuovo (classe .kc su <html>): Bricolage Grotesque + Inter, codice colori "un colore, un significato"
+// (azzurro allenamento, verde acqua lezione privata, tratteggio orario libero, viola azione, oro festa, rosso errori).
+// Home allenatrice: da confermare → calendario della settimana a colonne orarie → pass + giorni → numeri.
+// Oggi dell'alunno: per te → calendario → pass → scheda. Il "pass di gara" è sempre il prossimo appuntamento.
+const kc = () => !!(be && be.dev);
+// aiuto "?": nelle pagine rifatte c'è una versione -kc (i testi di sempre restano per l'app di tutti)
+const helpFor = () => (kc() && HELP[`${S.page}-kc`]) || HELP[S.page] || [];
+const KIND = { t: ["Allenamento", "users"], l: ["Lezione privata", "user"], f: ["Orario libero", "free"] };
+const kpill = (k) => `<span class="kpill k-${k}">${icon(KIND[k][1])}${KIND[k][0]}</span>`;
+const minsOf = (hm) => { const [h, m] = String(hm || "0:0").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+const durOf = (t) => t.dur || 60; // allenamenti: 60 minuti finché non hanno una durata
+const byWhen = (a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || ""));
+// "Oggi", "Domani" o il giorno della settimana
+const dayWord = (d) => (d === today() ? "Oggi" : d === addDays(1) ? "Domani" : cap(parseDate(d).toLocaleDateString("it-IT", { weekday: "long" })));
+const dayRest = (d) => (d === today() || d === addDays(1) ? parseDate(d).toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })
+  : parseDate(d).toLocaleDateString("it-IT", { day: "numeric", month: "long" }));
+const reqN = (t) => S.students.filter((s) => s.reqs && s.reqs[t.id] && !s.reqs[t.id].st && !s.reqs[t.id].cancel).length;
+function coachItems() {
+  const off = !!S.metaErr;
+  return [...upcoming().map((t) => ({ t, k: "t", name: whoOf(t), act: off ? "" : "c-edit-tr",
+      det: [nAlunni(t.group ? inGroup(t.group) : S.students.length), t.place].filter(Boolean).join(" · ") })),
+    ...upSlots().map((t) => { const n = reqN(t);
+      return { t, k: t.who ? "l" : "f", name: t.who ? nameOf(t.who) : "Libero", act: off ? "" : "c-edit-slot",
+        det: t.who ? t.place || "" : n ? plural(n, "richiesta", "richieste") : "Nessuno l'ha ancora chiesto" }; })].sort(byWhen);
+}
+function studentItems(s) {
+  const t0 = today(), coachN = (s.coach || "").trim();
+  return [...(s.sched || []).map((t) => ({ t, k: "t", name: t.gname || "Tutti", act: "", det: t.place || "" })),
+    ...(s.lessons || []).map((t) => { const off = s.reqs && s.reqs[t.id] && s.reqs[t.id].cancel;
+      return { t, k: "l", name: coachN ? `Con ${coachN}` : "Lezione privata", act: "s-lesson", det: [off ? "Disdetta inviata" : "", t.place].filter(Boolean).join(" · ") }; })]
+    .filter((x) => x.t.date >= t0).sort(byWhen);
+}
+// riga di un appuntamento: ora grande, durata, tipo scritto, con chi, dettagli
+function kapRow(x) {
+  const inner = `<span class="kap-t"><b>${esc(x.t.time || "–")}</b><small>${x.k === "t" && !x.t.dur ? "" : fmtMins(durOf(x.t))}</small></span>
+    <span class="kap-x">${kpill(x.k)}<b>${esc(x.name)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}${x.t.note ? `<small class="note">${esc(x.t.note)}</small>` : ""}</span>`;
+  return x.act ? `<li><button class="kap" data-act="${x.act}" data-id="${x.t.id}">${inner}<span class="sr">, ${fmtDay(x.t.date, true)}. Tocca per aprire</span>${icon("chevron", "chev")}</button></li>`
+    : `<li><div class="kap">${inner}<span class="sr">, ${fmtDay(x.t.date, true)}</span></div></li>`;
+}
+// giorni dopo il pass: una carta per giorno con le sue righe
+function dayCards(list) {
+  const days = [...new Set(list.map((x) => x.t.date))];
+  return days.map((d) => `<div class="card kday"><p class="kday-h"><b>${dayWord(d)}</b> ${dayRest(d)}</p>
+    <ul class="kaps">${list.filter((x) => x.t.date === d).map(kapRow).join("")}</ul></div>`).join("");
+}
+// pass di gara: il prossimo appuntamento, con la matrice (con chi, dove) separata da una linea tratteggiata
+function passCard(x, coach) {
+  const t = x.t, end = t.time && t.dur ? addMin(t.time, t.dur) : "";
+  const who = x.k === "t" ? `<span class="pass-av" aria-hidden="true">${icon("users")}</span><span class="pass-l">Gruppo<b>${esc(x.name)}</b></span>`
+    : x.k === "f" ? `<span class="pass-av free" aria-hidden="true">${icon("free")}</span><span class="pass-l">Orario<b>libero</b></span>`
+    : coach ? `<span class="pass-av" aria-hidden="true">${esc([...x.name][0] || "?").toUpperCase()}</span><span class="pass-l">con<b>${esc(x.name)}</b></span>`
+    : S.student && S.student.coach ? `<span class="pass-av" aria-hidden="true">${esc([...S.student.coach][0]).toUpperCase()}</span><span class="pass-l">con<b>${esc(S.student.coach)}</b></span>`
+    : `<span class="pass-av" aria-hidden="true">${icon("user")}</span><span class="pass-l">Lezione<b>privata</b></span>`;
+  const inner = `<span class="pass-m"><span class="pass-k">Prossimo appuntamento</span>
+      <b class="pass-tm">${esc(t.time || dayNum(t.date))}</b>
+      <span class="pass-s">${dayWord(t.date)}${t.date !== today() && t.date !== addDays(1) ? ` ${dayNum(t.date)}` : ""}${end ? ` · fino alle ${end}` : ""}${t.dur ? ` · ${fmtMins(t.dur)}` : ""}</span>
+      ${kpill(x.k)}${t.note ? `<span class="pass-s note">${esc(t.note)}</span>` : ""}</span>
+    <span class="pass-st">${who}${t.place ? `<span class="pass-l">Dove<b>${esc(t.place)}</b></span>` : ""}</span>`;
+  return x.act ? `<button class="pass" data-act="${x.act}" data-id="${t.id}" data-help="feat">${inner}<span class="sr">Tocca per aprire</span></button>`
+    : `<div class="pass" role="group" aria-label="Prossimo appuntamento" data-help="feat">${inner}</div>`;
+}
+// calendario della settimana: 7 colonne (da oggi), ogni appuntamento è un blocco alla sua ora.
+// Tocco sulla colonna (i blocchi sono troppo piccoli per un dito): 1 appuntamento = si apre;
+// più di uno = la colonna resta scelta e sotto compaiono le sue righe; giorno vuoto = nuovo appuntamento (solo allenatrice).
+const WK_MAX = 26; // settimane avanti
+function weekCal(items, coach) {
+  const off = Math.min(Math.max(S.wk || 0, 0), WK_MAX), days = Array.from({ length: 7 }, (_, k) => addDays(off * 7 + k));
+  const inWk = items.filter((x) => x.t.date >= days[0] && x.t.date <= days[6]);
+  S.wkItems = inWk;
+  if (S.wkSel && !days.includes(S.wkSel)) S.wkSel = "";
+  let h0 = 9, h1 = 21;
+  for (const x of inWk) if (x.t.time) { const s = minsOf(x.t.time) / 60; h0 = Math.min(h0, Math.floor(s / 3) * 3); h1 = Math.max(h1, Math.ceil((s + durOf(x.t) / 60) / 3) * 3); }
+  h1 = Math.min(h1, 24);
+  const span = h1 - h0, ticks = [];
+  for (let h = h0; h <= h1; h += 3) ticks.push(h);
+  const pos = (h) => `${Math.round(((h - h0) / span) * 1000) / 10}%`;
+  const what = (x) => `${KIND[x.k][0].toLowerCase()}${x.t.time ? ` alle ${x.t.time}` : ""}${x.k === "l" && coach ? ` con ${x.name}` : ""}`;
+  const cols = days.map((d, k) => {
+    const list = inWk.filter((x) => x.t.date === d), dt = parseDate(d), tday = d === today();
+    const blocks = list.filter((x) => x.t.time).map((x) => { const s = minsOf(x.t.time) / 60;
+      return `<i class="bk b-${x.k}" style="top:${pos(s)};height:max(.5rem,${Math.round((durOf(x.t) / 60 / span) * 1000) / 10}%)"></i>`; }).join("");
+    const lab = `${fmtDay(d, true)}: ${list.length ? list.map(what).join(", ") : "niente in programma"}`;
+    const dead = !list.length && !coach;
+    return `<button type="button" class="wk-c${tday ? " today" : ""}${list.length ? "" : " empty"}${S.wkSel === d ? " sel" : ""}" data-act="wk-day" data-d="${d}"
+      aria-label="${esc(lab)}"${list.length > 1 ? ` aria-expanded="${S.wkSel === d}"` : ""}${dead ? ' aria-disabled="true"' : ""}>
+      <span class="wk-h" aria-hidden="true"><small>${dt.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</small><b>${dt.getDate()}</b></span>
+      <span class="wk-tr" aria-hidden="true">${blocks}</span></button>`; }).join("");
+  const gut = `<div class="wk-c wk-gut" aria-hidden="true"><span class="wk-h"><small>&nbsp;</small><b>&nbsp;</b></span>
+    <span class="wk-tr">${ticks.map((h) => `<em style="top:${pos(h)}">${h}</em>`).join("")}</span></div>`;
+  const n = (k) => inWk.filter((x) => x.k === k).length, nT = n("t"), nL = n("l"), nF = n("f");
+  const mins = inWk.filter((x) => x.k !== "f").reduce((a, x) => a + durOf(x.t), 0);
+  const parts = [nL && plural(nL, coach ? "lezione" : "lezione privata", coach ? "lezioni" : "lezioni private"), nT && plural(nT, "allenamento", "allenamenti"), nF && plural(nF, "orario libero", "orari liberi")].filter(Boolean);
+  const sum = inWk.length ? `<b>${plural(inWk.length, "appuntamento", "appuntamenti")}</b> · ${parts.join(", ")}${mins ? ` · <b>${fmtMins(mins)}</b> in pista` : ""}`
+    : off ? "Niente in programma in questa settimana." : "Niente in programma nei prossimi 7 giorni.";
+  const d0 = parseDate(days[0]), d6 = parseDate(days[6]);
+  const range = d0.getMonth() === d6.getMonth() ? `${d0.getDate()} – ${d6.getDate()} ${d6.toLocaleDateString("it-IT", { month: "long" })}`
+    : `${d0.toLocaleDateString("it-IT", { day: "numeric", month: "short" }).replace(".", "")} – ${d6.toLocaleDateString("it-IT", { day: "numeric", month: "short" }).replace(".", "")}`;
+  const selList = S.wkSel ? inWk.filter((x) => x.t.date === S.wkSel) : [];
+  return `<div class="card wk" style="--n:${span / 3}">
+    <div class="wk-top"><p class="wk-r">${range}</p><div class="wk-nav">
+      <button type="button" class="icon" data-act="wk-move" data-d="-1" aria-label="Settimana prima"${off ? "" : " disabled"}>${icon("back")}</button>
+      <button type="button" class="icon" data-act="wk-move" data-d="1" aria-label="Settimana dopo"${off >= WK_MAX ? " disabled" : ""}>${icon("arrow")}</button></div></div>
+    <p class="wk-sum">${sum}</p>
+    <div class="wk-g">${gut}${cols}</div>
+    ${selList.length ? `<div class="wk-day"><p class="kday-h"><b>${dayWord(S.wkSel)}</b> ${dayRest(S.wkSel)}</p><ul class="kaps">${selList.map(kapRow).join("")}</ul></div>` : ""}
+    <p class="wk-lg" aria-hidden="true"><span><i class="b-t"></i>Allenamento</span><span><i class="b-l"></i>Lezione</span>${coach ? `<span><i class="b-f"></i>Libero</span>` : ""}</p></div>`;
+}
+const wkRedraw = () => (S.page === "c-home" ? renderCoachHome() : S.student ? renderStudent("oggi") : null);
+function renderCoachHomeKC() {
+  const list = S.students, n = list.length;
+  const avg = n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0;
+  const since = Date.now() - 7 * 86400000;
+  const active = list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length;
+  const items = coachItems(), first = items[0], next = items.slice(1, 4), box = S.metaErr ? [] : inbox();
+  S.page = "c-home";
+  paint(`${demoBanner()}
+  ${coachTop(S.meta.coach ? `Ciao, ${esc(S.meta.coach)}` : "Oggi", longToday())}
+  ${metaWarn()}
+  ${box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
+    <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : ""}
+  ${sect("hCal", "Calendario", weekCal(items, true), `<a class="more" href="#/coach/calendario">Mese${icon("chevron")}</a>`, "plain kcal")}
+  ${sect("hNext", "Prossimi appuntamenti", first ? `${passCard(first, true)}${dayCards(next)}`
+      : `<div class="card">${empty("calendar", "Nessun appuntamento in programma", "Tocca + per aggiungerne uno.")}</div>`,
+    items.length > 4 ? `<a class="more" href="#/coach/calendario">Tutti${icon("chevron")}</a>` : "", "plain")}
+  <section class="sect" aria-labelledby="hNum" data-help="stats"><div class="sec-h out"><h2 id="hNum">I numeri</h2></div>
+    <div class="card knum"><p class="knum-k">Media progressi degli alunni</p>
+      <p class="knum-big">${n ? `<span data-count="${avg}">${avg}</span><small>%</small>` : "–"}</p>
+      <div class="track" aria-hidden="true"><i style="width:${avg}%"></i></div>
+      <ul class="duo"><li class="stat"><b><span data-count="${n}">${n}</span></b><span>${n === 1 ? "alunno" : "alunni"}</span></li>
+        <li class="stat"><b><span data-count="${active}">${active}</span> su ${n}</b><span>attivi negli ultimi 7 giorni</span></li></ul>
+      <a class="krow" href="#/coach/statistiche">Tutte le statistiche${icon("chevron", "chev")}</a></div></section>
+  ${bnav("", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+}
+// richiesta o disdetta: chi, quando, e i pulsanti grandi sotto
+function kreqRow({ kind, s, t }) {
+  const when = `${fmtDay(t.date)}${t.time ? ` · ${esc(t.time)}` : ""}${t.dur ? ` · ${t.dur} min` : ""}`;
+  return `<li class="card kreq"><span class="kreq-dot" aria-hidden="true"></span><div class="kreq-x"><b>${esc(s.name)} ${kind === "cancel" ? "ha disdetto la lezione" : "chiede una lezione privata"}</b><small>${when}</small></div>
+    <div class="kreq-b">${kind === "cancel"
+      ? `<button class="btn" data-act="c-lr-free" data-code="${s.code}" data-id="${t.id}">Libera l'orario<span class="sr"> del ${when}</span></button>`
+      : `<button class="btn ghost" data-act="c-lr-no" data-code="${s.code}" data-id="${t.id}">Rifiuta<span class="sr"> la lezione di ${esc(s.name)}</span></button>
+         <button class="btn" data-act="c-lr-ok" data-code="${s.code}" data-id="${t.id}">Conferma<span class="sr"> la lezione di ${esc(s.name)}</span></button>`}</div></li>`;
+}
+function studentTodayKC(s) {
+  const plan = s.plan || [], done = checksDone(s), items = studentItems(s), first = items[0];
+  const stk = myStickers(s)[0], fresh = stk && Date.now() - stk.at < 14 * 86400000;
+  const p = plan.length ? Math.round((done / plan.length) * 100) : 0;
+  return `${head(`Ciao, ${esc(s.name)}`, longToday(), helpBtn())}
+    ${fresh ? `<section class="sect" aria-labelledby="hPerte" data-help="perte"><div class="sec-h out"><h2 id="hPerte">${icon("bell")}Per te</h2></div>
+      <button class="card kstk" data-act="s-stk" data-id="${stk.id}"><span class="kstk-i" aria-hidden="true">${sticker(stk.k)}</span>
+        <span class="kstk-x"><b>${cref("La")} ti ha mandato uno sticker</b><small>“${esc(stk.msg || STICKER_MSG[stk.k])}” · ${fmtWhen(stk.at)}</small></span>${icon("chevron", "chev")}</button></section>` : ""}
+    ${sect("hCal", "Calendario", weekCal(items, false), "", "plain kcal")}
+    ${first ? sect("hNext", "In arrivo", passCard(first, false), "", "plain") : ""}
+    ${s.priv ? sect("hPriv", "Lezioni private", privBox(s)) : ""}
+    ${sect("hScheda", "La tua scheda", plan.length
+      ? `<div class="kprog"><p><b>${done} su ${plan.length}</b> esercizi fatti</p><div class="track" aria-hidden="true"><i style="width:${p}%"></i></div></div>
+        <ul class="checks">${plan.map((x) => checkRow(x, s.checks && s.checks[x.id], "student")).join("")}</ul>
+        ${done ? `<button class="btn ghost wide" data-act="s-reset">${icon("refresh")} Ricomincia la scheda</button>` : ""}`
+      : empty("skate", "Scheda in arrivo", `${cref("La")} non l'ha ancora preparata.`))}`;
+}
+// scheda completata: festa a tutto schermo (riflettore, medaglia, scintille), Continua o Esc per chiudere
+function party() {
+  if (document.querySelector(".party")) return;
+  const s = S.student, n = (s.plan || []).length, opener = document.activeElement;
+  const box = document.createElement("div");
+  box.className = "party"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "partyT"); box.setAttribute("aria-describedby", "partyM");
+  const sp = [[12, 14, 1.9], [78, 11, 1.4], [18, 39, 1.1], [82, 36, 2.1], [64, 8, .9], [31, 25, .9]];
+  box.innerHTML = `<div class="party-in"><span class="party-beam" aria-hidden="true"></span><span class="party-floor" aria-hidden="true"></span>
+    ${sp.map(([x, y, z], k) => `<i class="party-sp" style="left:${x}%;top:${y}%;--z:${z};--k:${k}" aria-hidden="true">${icon("spark")}</i>`).join("")}
+    <span class="party-medal" aria-hidden="true">${icon("medal")}</span>
+    <p class="party-k">La tua scheda</p><p class="party-n" aria-hidden="true">${n}<small>/${n}</small></p>
+    <h2 id="partyT" tabindex="-1">Scheda completata!</h2>
+    <p class="party-msg" id="partyM">Hai fatto tutti gli esercizi. ${cref("La")} lo vedrà nella sua app.</p>
+    <button type="button" class="btn wide party-go" data-party="go">Continua</button></div>`;
+  document.body.appendChild(box); $root.inert = true;
+  box.querySelector("#partyT").focus({ preventScroll: true });
+  const close = () => { ghost(box, (g) => move(g, { opacity: [1, 0] }, { duration: 0.22, ease: "easeOut" })); box.remove(); $root.inert = false;
+    document.removeEventListener("keydown", esc_); if (opener && document.contains(opener)) opener.focus({ preventScroll: true }); };
+  const esc_ = (e) => { if (e.key === "Escape") close(); };
+  box.addEventListener("click", (e) => { if (e.target.closest("[data-party=go]")) close(); });
+  document.addEventListener("keydown", esc_);
 }
 
 // ---------------------------------------------------------- Alunni (elenco con gruppi e ricerca)
@@ -1409,7 +1595,7 @@ function a11ySheet() {
 // ---------------------------------------------------------- azioni
 const curCode = () => location.hash.split("/")[2];
 const cur = () => findStudent(curCode());
-const KEEP_FOCUS = new Set(["s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-cal-m", "c-cal-view"]);
+const KEEP_FOCUS = new Set(["wk-day", "wk-move", "s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-cal-m", "c-cal-view"]);
 
 async function onClick(e) {
   const el = e.target.closest("[data-act]");
@@ -1434,7 +1620,8 @@ const ACTIONS = {
     const s = S.student, id = el.dataset.id, was = !!(s.checks && s.checks[id]);
     const all = !was && (s.plan || []).length && checksDone(s) + 1 === s.plan.length;
     await be.setCheck(s.code, id, was ? null : Date.now());
-    if (all && beta()) { celebrate(); ok("Scheda completata, grande!"); }
+    if (all && kc()) party();
+    else if (all) { celebrate(); ok("Scheda completata, grande!"); }
   },
   async "s-reset"() {
     if (await ask("Vuoi togliere tutte le spunte e ricominciare la scheda?")) { await be.resetChecks(S.student.code); gone("Scheda ricominciata"); }
@@ -1510,7 +1697,7 @@ const ACTIONS = {
   "dev-student"() { const c = localStorage.getItem(LS_CODE); if (c && !be.sampleCodes().some((x) => x.code === c)) localStorage.removeItem(LS_CODE); go("#/"); if (location.hash === "#/" || !location.hash) route(); },
   // aiuto: elenco degli elementi della pagina, poi (se si vuole) la visita guidata
   help() {
-    const here = (HELP[S.page] || []).filter(([k]) => $root.querySelector(`[data-help="${k}"]`));
+    const here = helpFor().filter(([k]) => $root.querySelector(`[data-help="${k}"]`));
     openSheet({ title: "Come funziona questa pagina", live: true, body: `
       <p class="muted small">Ecco cosa trovi qui. Con «Mostrami sulla pagina» te li indico uno per uno.</p>
       <button type="button" class="btn wide" data-act="help-tour">${icon("help")} Mostrami sulla pagina</button>
@@ -1532,7 +1719,7 @@ const ACTIONS = {
     showIntro(coach ? "c" : "s", coach ? $root.querySelector('[data-act="c-settings"]') : el);
   },
   "help-tour"() {
-    const steps = (HELP[S.page] || []).filter(([k]) => $root.querySelector(`[data-help="${k}"]`));
+    const steps = helpFor().filter(([k]) => $root.querySelector(`[data-help="${k}"]`));
     closeSheet();
     if (steps.length) startTour($root, steps, $root.querySelector('[data-act="help"]'));
   },
@@ -1756,6 +1943,14 @@ const ACTIONS = {
     S.calSlide = Number(el.dataset.d);
     renderCoachMonth(); S.calSlide = 0;
     toast(cap(d.toLocaleDateString("it-IT", { month: "long", year: "numeric" })));
+  },
+  // calendario della settimana (Kiss & Cry, solo modalità sviluppo)
+  "wk-move"(el) { S.wk = Math.min(Math.max((S.wk || 0) + Number(el.dataset.d), 0), WK_MAX); S.wkSel = ""; wkRedraw(); },
+  "wk-day"(el) {
+    const d = el.dataset.d, list = (S.wkItems || []).filter((x) => x.t.date === d), coach = S.page === "c-home";
+    if (!list.length) { if (coach && !S.metaErr) apptSheet({ date: d }); return; }
+    if (list.length === 1 && list[0].act) { S.wkSel = ""; return ACTIONS[list[0].act]({ dataset: { id: list[0].t.id } }); }
+    S.wkSel = S.wkSel === d ? "" : d; wkRedraw();
   },
   "c-cal-view"(el) { S.calView = el.dataset.id; renderCoachMonth(); },
   "c-edit-tr"(el) { trainingSheet(S.meta.trainings.find((t) => t.id === el.dataset.id)); },

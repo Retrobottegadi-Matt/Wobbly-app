@@ -46,7 +46,30 @@ async def main():
         # Home (dashboard): numeri riassuntivi e prossimi allenamenti
         await pg.goto(B + "#/coach"); await pg.wait_for_timeout(500)
         assert await pg.locator(".stat b >> nth=0").inner_text() == "10", "numero di alunni nella Home"
-        assert await pg.locator("#hNext + * .trs li, section:has(#hNext) .trs li").count() == 3, "tre prossimi allenamenti"
+        # Kiss & Cry (solo dev): pass di gara = prossimo appuntamento, poi tre righe divise per giorno
+        assert await pg.locator("section:has(#hNext) .pass").count() == 1, "pass del prossimo appuntamento"
+        assert await pg.locator("section:has(#hNext) .kap").count() == 3, "tre prossimi appuntamenti"
+        assert set(await pg.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family)")) >= {"Inter KC", "Bricolage KC"}, "font dell'app (public/fonts)"
+        # calendario della settimana: 7 colonne-pulsante con gli appuntamenti nel nome; un tocco apre, più appuntamenti = elenco, vuoto = nuovo
+        cols = pg.locator(".wk-c[data-act=wk-day]"); assert await cols.count() == 7
+        labs = [await cols.nth(i).get_attribute("aria-label") for i in range(7)]
+        assert labs[0].startswith("Oggi") and all(":" in l for l in labs), labs
+        multi = await pg.evaluate("[...document.querySelectorAll('.wk-c[data-act]')].findIndex(e => e.hasAttribute('aria-expanded'))")
+        if multi >= 0:
+            await cols.nth(multi).click(); await pg.wait_for_timeout(250)
+            assert await pg.evaluate("document.activeElement.getAttribute('aria-expanded')") == "true", "il focus resta sulla colonna"
+            assert await pg.locator(".wk-day .kap").count() >= 2, "righe del giorno sotto la griglia"
+            await cols.nth(multi).click(); await pg.wait_for_timeout(250)
+            assert await pg.locator(".wk-day").count() == 0
+        one = await pg.evaluate("[...document.querySelectorAll('.wk-c[data-act]')].findIndex(e => !e.classList.contains('empty') && !e.hasAttribute('aria-expanded'))")
+        await cols.nth(one).click(); await pg.wait_for_timeout(450)
+        assert await pg.locator("#sheet [role=dialog]").count() == 1, "un solo appuntamento: si apre subito"
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(450)
+        await pg.click("[data-act=wk-move][data-d='1']"); await pg.wait_for_timeout(200)
+        assert await pg.locator(".wk-c.today").count() == 0 and not await pg.locator("[data-act=wk-move][data-d='-1']").is_disabled()
+        await pg.click("[data-act=wk-move][data-d='-1']"); await pg.wait_for_timeout(200)
+        assert await pg.locator(".wk-c.today").count() == 1 and await pg.locator("[data-act=wk-move][data-d='-1']").is_disabled()
+        assert await pg.evaluate("document.activeElement.dataset.d") == "1", "freccia disattivata: il focus passa all'altra"
         assert await pg.locator("nav.bnav a[aria-current=page]").get_attribute("href") == "#/coach"
         # barra in basso attaccata al fondo (in stile iOS: 12-30px sopra il bordo)
         gapb = await pg.evaluate("innerHeight - document.querySelector('.dock').getBoundingClientRect().bottom")
@@ -100,6 +123,8 @@ async def main():
         assert "Principianti" in await pg.locator(".profile").inner_text()
         await pg.evaluate(f"localStorage.setItem('pg_my_code','{ag}')")
         await pg.goto(B); await pg.wait_for_timeout(400)
+        # Kiss & Cry: i due allenamenti delle 16:15 si vedono toccando il loro giorno nel calendario della settimana
+        await pg.locator(".wk-c[data-act=wk-day][aria-label*='16:15']").first.click(); await pg.wait_for_timeout(250)
         txt = await pg.locator("main").inner_text()
         assert "PROVA-PR" in txt and "PROVA-TUTTI" in txt, "l'alunno vede gli allenamenti del nuovo gruppo"
         await pg.click("nav.bnav a[href='#/profilo']"); await pg.wait_for_timeout(300)
@@ -393,7 +418,7 @@ async def main():
         await pg.uncheck("[data-pref=contrast]")
         await pg.click("label.seg-opt:has([name=dsTheme][value=auto])")
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(100)
-        assert await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()") == "#0e0f15", "automatico segue il telefono"
+        assert await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()") == "#1B1433", "automatico segue il telefono (Kiss & Cry in dev)"
         await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         await pg.click("label.seg-opt:has([name=dsTheme][value=auto])")
         assert await pg.locator("#dsContrast td.ko").count() == 0, "automatico in scuro"
@@ -526,6 +551,9 @@ async def main():
         # icone centrate nei pulsanti anche con il margine interno che Safari (iPhone/iPad) dà ai pulsanti
         p3 = await b.new_page(viewport={"width": 375, "height": 667})
         await p3.add_init_script(ASK); await p3.add_init_script(INTRO0)
+        # iPhone SE 2 dell'allenatrice: colonne del calendario della settimana (Kiss & Cry) ancora da 44px
+        await p3.goto(B + "?dev#/coach"); await p3.wait_for_timeout(500)
+        small = await p3.evaluate(MIN); assert not small, ("Home a 375", small)
         CENTER = """() => [...document.querySelectorAll('button, a')].filter(x => x.offsetParent && x.querySelector(':scope > svg.ic') && !x.textContent.trim())
             .map(x => { const a = x.getBoundingClientRect(), i = x.querySelector(':scope > svg').getBoundingClientRect();
               return [x.dataset.act || x.className, Math.round(Math.abs((i.left + i.width / 2) - (a.left + a.width / 2))), Math.round(Math.abs((i.top + i.height / 2) - (a.top + a.height / 2)))]; })
@@ -731,7 +759,7 @@ async def main():
         assert await p4.locator("section:has(#hStickers) .stk-b").count() == 2
         await p4.evaluate(f"localStorage.setItem('pg_my_code','{sc}'); localStorage.removeItem('pg_seen_stk')")
         await p4.goto(B + "#/"); await p4.wait_for_timeout(900)
-        assert await p4.locator(".week li").count() == 7
+        assert await p4.locator(".wk-c[data-act=wk-day]").count() == 7
         assert await p4.locator(".stk-show[role=dialog]").count() == 1, "sticker nuovi a tutto schermo"
         assert await p4.evaluate("document.activeElement.id") == "stkT"
         assert "1 di 2" in await p4.locator(".stk-from").inner_text()

@@ -1041,8 +1041,15 @@ function weekCal(items, coach) {
   const what = (x) => `${KIND[x.k][0].toLowerCase()}${x.t.time ? ` alle ${x.t.time}` : ""}${x.k === "l" && coach ? ` con ${x.name}` : ""}`;
   const cols = days.map((d, k) => {
     const list = inWk.filter((x) => x.t.date === d), dt = parseDate(d), tday = d === today();
-    const blocks = list.filter((x) => x.t.time).map((x) => { const s = minsOf(x.t.time) / 60;
-      return `<i class="bk b-${x.k}" style="top:${pos(s)};height:max(.5rem,${Math.round((durOf(x.t) / 60 / span) * 1000) / 10}%)"></i>`; }).join("");
+    // blocchi vicini (anche solo a vista: il più corto è alto mezzo rem) stanno affiancati, mai uno sopra l'altro
+    const minH = (0.5 / 7) * span * 60, timed = list.filter((x) => x.t.time).map((x) => ({ x, a: minsOf(x.t.time) })).sort((p, q) => p.a - q.a);
+    for (const b of timed) b.z = b.a + Math.max(durOf(b.x.t), minH);
+    let grp = [], end = -1;
+    const lanes = (g) => { const ends = []; for (const b of g) { let i = ends.findIndex((e) => e <= b.a); if (i < 0) i = ends.length; ends[i] = b.z; b.lane = i; } for (const b of g) b.n = ends.length; };
+    for (const b of timed) { if (b.a >= end && grp.length) { lanes(grp); grp = []; } grp.push(b); end = Math.max(end, b.z); }
+    if (grp.length) lanes(grp);
+    const blocks = timed.map((b) => { const w = 76 / b.n, l = 12 + b.lane * w;
+      return `<i class="bk b-${b.x.k}" style="top:${pos(b.a / 60)};height:max(.5rem,${Math.round((durOf(b.x.t) / 60 / span) * 1000) / 10}%);left:${l + (b.n > 1 ? 1 : 0)}%;right:${100 - l - w + (b.n > 1 ? 1 : 0)}%"></i>`; }).join("");
     const lab = `${fmtDay(d, true)}: ${list.length ? list.map(what).join(", ") : "niente in programma"}`;
     const dead = !list.length && !coach;
     return `<button type="button" class="wk-c${tday ? " today" : ""}${list.length ? "" : " empty"}${S.wkSel === d ? " sel" : ""}" data-act="wk-day" data-d="${d}"

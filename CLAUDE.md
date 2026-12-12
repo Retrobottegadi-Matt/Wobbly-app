@@ -52,7 +52,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   fonts/           Inter e Bricolage Grotesque (woff2 latin variabili, OFL in fonts/OFL.txt): solo per lo stile Kiss & Cry (?dev), mai da CDN
   config.js        firebaseConfig; se apiKey inizia con "INSERISCI" → modalità demo
   style.css        design system a token CSS (:root), v10: crema caldo, blu cobalto (--blue, carta in evidenza .feat con grana --grain e "sole" giallo), pastelli caldi (giallo/pesca in --pink/pervinca in --lilac/salvia/azzurro/arancio), barra in basso scura (--nav-*); tema chiaro e scuro "notte blu"; animazioni in fondo al file
-  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v58); i file nuovi vanno anche in FILES (eccezione voluta: `fonts/`, solo per lo stile in prova in ?dev; li salva in cache il fetch al primo uso)
+  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v59); i file nuovi vanno anche in FILES (eccezione voluta: `fonts/`, solo per lo stile in prova in ?dev; li salva in cache il fetch al primo uso)
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)
@@ -142,6 +142,8 @@ tools/genera-esempi.mjs  rigenera esempio-alunni.json
 - Pannelli in dev (11/12, segnalazione di Matt su iPhone SE): fondo bianco, campi più bassi, X e Annulla con bordo, Annulla/Salva fissi in fondo al pannello mentre scorre (`.sheet-btns` sticky). Matrice del pass centrata, nomi in Bricolage senza sillabazione.
 - Pillole del tipo più corte (richiesta di Matt): «Allenamento», «Privata», «Libero» (`KIND[k][2]`); VoiceOver legge sempre il nome intero (`.sr`). Legenda del calendario uguale. Nel pannello Nuovo appuntamento le scelte sono «Allenamento» / «Privata».
 - Moduli in dev (controllo di tutti i pannelli a 375×667): il pannello non ha margine sotto e la fascia Annulla/Salva contiene lo spazio della barra di casa (prima sotto la fascia si vedeva il contenuto che scorre); l'ultimo elemento, se non è la fascia, ha il margine; la ricerca in Aggiungi elementi tiene lo spazio per la lente.
+- Nomi corti in dev ovunque si vedono (`LP()` = «Privata», `OL()` = «Libero», legenda `MKS`, titoli dei pannelli, righe). Fuori da dev restano i nomi interi.
+- Home dell'allenatrice in dev (12/12, richiesta dell'allenatrice: prossimi appuntamenti ben visibili e giorni con la disponibilità per le private): ordine iniziale Da confermare → Prossimi appuntamenti → Calendario del mese (`month`: `monthGrid()` + `freeDays()` + `kcDay(true)`) → I numeri; la Settimana (`cal`) parte nascosta (`HOME_BLOCKS` sesto campo; le scelte salvate prima hanno `v` assente e ricevono le sezioni nuove al loro posto, `saveHome` scrive `v: 2`). Giorni con orari liberi: classe `.fr` (fondo `--f-bg` e bordo tratteggiato, oltre al cerchio vuoto) e sotto il mese «Disponibilità per le private» (`.kfree`, `c-free-day`, prossimi 6 giorni con quanti orari); anche nel Calendario. `calRedraw()` ridisegna Home o Calendario per `c-cal-day`/`c-cal-m`/`c-cal-today`. Corretto anche il giorno scelto di sabato/domenica che restava chiaro.
 - Con poco spazio (container query 20rem su `.sect > .plain`, `.kel`, `.kdayc`) pass e righe si impilano. In e2e la Home e l'Oggi in dev sono già quelli nuovi.
 
 ## Modello dati (Firestore)

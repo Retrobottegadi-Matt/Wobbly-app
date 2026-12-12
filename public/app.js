@@ -489,7 +489,9 @@ function studentAgenda(s) {
     ...(s.lessons || []).map((t) => ({ t, who: lessonWho(s, t), act: "s-lesson" }))]
     .filter((x) => x.t.date >= t0).sort((a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || "")));
 }
-const lessonWho = (s, t) => (s.reqs && s.reqs[t.id] && s.reqs[t.id].cancel ? "Lezione privata · disdetta inviata" : "Lezione privata");
+// nomi corti nello stile Kiss & Cry (richiesta di Matt): «Privata», «Libero»
+const LP = () => (kc() ? "Privata" : "Lezione privata"), OL = () => (kc() ? "Libero" : "Orario libero");
+const lessonWho = (s, t) => (s.reqs && s.reqs[t.id] && s.reqs[t.id].cancel ? `${LP()} · disdetta inviata` : LP());
 // richieste dell'alunno ancora da mostrare: in attesa o non confermate (con i dati dell'orario, presi da open o da quanto salvato)
 function myReqs(s) {
   return Object.entries(s.reqs || {}).filter(([, r]) => r && !r.cancel && r.st !== "ok")
@@ -873,7 +875,7 @@ const nameOf = (code) => (S.students.find((x) => x.code === code) || {}).name ||
 const upSlots = () => sortTrainings(S.meta.slots.filter((t) => t.date >= today()));
 // Home: allenamenti e lezioni prenotate insieme
 const coachAgenda = () => [...upcoming().map((t) => ({ t, who: beta() ? `Allenamento · ${whoOf(t)}` : whoOf(t), act: "c-edit-tr" })),
-  ...upSlots().filter((t) => t.who).map((t) => ({ t, who: `Lezione privata · ${nameOf(t.who)}`, act: "c-edit-slot" }))]
+  ...upSlots().filter((t) => t.who).map((t) => ({ t, who: `${LP()} · ${nameOf(t.who)}`, act: "c-edit-slot" }))]
   .sort((a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || "")));
 // richieste e disdette degli alunni, da confermare con un tocco
 function inbox() {
@@ -1086,9 +1088,11 @@ const wkRedraw = () => (S.page === "c-home" ? renderCoachHome() : S.student ? re
 // Da confermare e La tua scheda non si possono nascondere.
 const LS_HOME = "pg_home";
 const HOME_BLOCKS = {
+  // [id, icona, nome, descrizione, fissa, nascosta all'inizio]
   c: [["inbox", "bell", "Da confermare", "Richieste e disdette delle lezioni private. Compare solo quando ce ne sono.", true],
-    ["cal", "calendar", "Calendario", "La settimana a colonne orarie."],
     ["next", "clock", "Prossimi appuntamenti", "Il pass del prossimo e i giorni dopo."],
+    ["month", "calendar", "Calendario del mese", "Il mese con i giorni delle private in evidenza."],
+    ["cal", "calendar", "Settimana", "La settimana a colonne orarie.", false, true],
     ["stats", "chart", "I numeri", "Media dei progressi, alunni attivi, statistiche."]],
   s: [["perte", "gift", "Per te", "L'ultimo sticker ricevuto. Compare solo per due settimane."],
     ["cal", "calendar", "Calendario", "La tua settimana a colonne orarie."],
@@ -1100,10 +1104,13 @@ function homePrefs(r) {
   let o = {};
   try { o = (JSON.parse(localStorage.getItem(LS_HOME)) || {})[r] || {}; } catch { o = {}; }
   const ids = HOME_BLOCKS[r].map((x) => x[0]), order = (o.order || []).filter((k) => ids.includes(k));
-  return { order: [...order, ...ids.filter((k) => !order.includes(k))], hide: (o.hide || []).filter((k) => ids.includes(k) && !HOME_BLOCKS[r].find((x) => x[0] === k)[4]) };
+  // sezioni nuove: al loro posto dell'ordine iniziale; quelle "nascoste all'inizio" restano nascoste finché non si salva una scelta nuova (v2)
+  ids.forEach((k, i) => { if (!order.includes(k)) { const prev = ids.slice(0, i).reverse().find((x) => order.includes(x)); order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, k); } });
+  const hide = o.v === 2 ? o.hide || [] : [...(o.hide || []), ...HOME_BLOCKS[r].filter((x) => x[5]).map((x) => x[0])];
+  return { order, hide: [...new Set(hide)].filter((k) => ids.includes(k) && !HOME_BLOCKS[r].find((x) => x[0] === k)[4]) };
 }
 function saveHome(r, p) {
-  try { const all = JSON.parse(localStorage.getItem(LS_HOME) || "{}") || {}; all[r] = p; localStorage.setItem(LS_HOME, JSON.stringify(all)); } catch { /* vale finché l'app è aperta */ }
+  try { const all = JSON.parse(localStorage.getItem(LS_HOME) || "{}") || {}; all[r] = { ...p, v: 2 }; localStorage.setItem(LS_HOME, JSON.stringify(all)); } catch { /* vale finché l'app è aperta */ }
   S.homeMem = { ...(S.homeMem || {}), [r]: p };
 }
 const homeOf = (r) => (S.homeMem && S.homeMem[r]) || homePrefs(r);
@@ -1133,7 +1140,9 @@ function renderCoachHomeKC() {
   const active = list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length;
   const items = coachItems(), first = items[0], next = items.slice(1, 4), box = S.metaErr ? [] : inbox();
   S.page = "c-home";
+  calInit();
   const blocks = {
+    month: `${monthGrid()}${freeDays()}${kcDay(true)}`,
     inbox: box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
       <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : "",
     cal: sect("hCal", "Calendario", weekCal(items, true), `<a class="more" href="#/coach/calendario">Mese${icon("chevron")}</a>`, "plain kcal"),
@@ -1326,9 +1335,9 @@ const reqsFor = (t) => S.students.filter((s) => s.reqs && s.reqs[t.id] && !s.req
 // che cosa è, scritto per esteso: nella nuova versione ogni riga lo dice
 function kindWho(t) {
   if (!t.dur) return `Allenamento · ${whoOf(t)}`;
-  if (t.who) return `Lezione privata · ${nameOf(t.who)}`;
+  if (t.who) return `${LP()} · ${nameOf(t.who)}`;
   const n = reqsFor(t).length;
-  return n ? `Orario libero · ${plural(n, "richiesta", "richieste")}` : "Orario libero";
+  return n ? `${OL()} · ${plural(n, "richiesta", "richieste")}` : OL();
 }
 const DAYC = ["--lilac", "--pink", "--sky", "--sage", "--yellow", "--orange", "--lilac"]; // un colore per giorno della settimana
 const allItems = () => sortTrainings([...S.meta.trainings, ...S.meta.slots].filter((t) => t.date >= today()));
@@ -1345,6 +1354,7 @@ const daySummary = (x) => !x ? "niente in programma" : [x.tr && plural(x.tr, "al
   x.ask && plural(x.ask, "richiesta da confermare", "richieste da confermare")].filter(Boolean).join(", ");
 // segni sul giorno: forme diverse, mai solo colore (quadrato = allenamento, cerchio pieno = prenotata, cerchio vuoto = libero)
 const MK = { tr: "Allenamento", les: "Lezione prenotata", free: "Orario libero" };
+const MKS = { tr: "Allenamento", les: "Privata", free: "Libero" }; // legenda corta in dev
 const mk = (k) => `<i class="mk k-${k}"></i>`;
 function monthGrid() {
   const t0 = today(), m = S.calM, [y, mo] = m.split("-").map(Number);
@@ -1354,7 +1364,7 @@ function monthGrid() {
   const cells = Array.from({ length: pad }, (_, i) => `<span class="cal-o" aria-hidden="true">${prevN - pad + 1 + i}</span>`);
   for (let d = 1; d <= n; d++) {
     const ds = `${m}-${String(d).padStart(2, "0")}`, x = map[ds], on = ds === S.calD, wk = (pad + d - 1) % 7 > 4;
-    cells.push(`<button type="button" class="cal-d${on ? " on" : ""}${ds === t0 ? " today" : ""}${x && x.ask ? " ask" : ""}${x ? " has" : ""}${wk ? " wk" : ""}" data-act="c-cal-day" data-id="${ds}"
+    cells.push(`<button type="button" class="cal-d${on ? " on" : ""}${ds === t0 ? " today" : ""}${x && x.ask ? " ask" : ""}${x ? " has" : ""}${x && x.free ? " fr" : ""}${wk ? " wk" : ""}" data-act="c-cal-day" data-id="${ds}"
       aria-pressed="${on}" aria-label="${fmtDay(ds, true)}: ${daySummary(x)}"${ds < t0 ? " disabled" : ""}><b>${d}</b><span class="mks" aria-hidden="true">${x ? Object.keys(MK).filter((k) => x[k]).map(mk).join("") : ""}</span></button>`);
   }
   for (let i = 1; cells.length % 7; i++) cells.push(`<span class="cal-o" aria-hidden="true">${i}</span>`);
@@ -1367,14 +1377,37 @@ function monthGrid() {
       <button type="button" class="icon" data-act="c-cal-m" data-d="1" aria-label="Mese successivo">${icon("arrow")}</button></span></div>
     <div class="cal-w" aria-hidden="true">${["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((w, i) => `<span${i > 4 ? ' class="wk"' : ""}>${w}</span>`).join("")}</div>
     <div class="cal-g"${S.calSlide ? ` data-slide="${S.calSlide > 0 ? "r" : "l"}"` : ""}>${cells.join("")}</div>
-    <p class="legend cal-lg" data-help="legend" aria-hidden="true">${Object.entries(MK).map(([k, l]) => `<span class="lg">${mk(k)}${l}</span>`).join("")}<span class="lg"><i class="mk k-ask"></i>Richiesta</span></p>
+    <p class="legend cal-lg" data-help="legend" aria-hidden="true">${Object.entries(kc() ? MKS : MK).map(([k, l]) => `<span class="lg">${mk(k)}${l}</span>`).join("")}<span class="lg"><i class="mk k-ask"></i>Richiesta</span></p>
   </section>`;
 }
-function renderCoachMonth() {
-  S.page = "c-cal";
+// il calendario del mese sta nel Calendario e (in dev) anche nella Home: si ridisegna la pagina dove si è
+const calRedraw = () => (S.page === "c-home" ? renderCoachHome() : renderCoachMonth());
+function calInit() {
   const t0 = today();
   if (!S.calD || S.calD < t0) S.calD = t0;
   if (!S.calM || S.calM < ym(t0)) S.calM = ym(S.calD);
+}
+// giorni in cui l'allenatrice ha messo orari liberi per le private (i prossimi 6), da toccare per vederli nel mese
+function freeDays() {
+  const t0 = today(), by = {};
+  S.meta.slots.filter((t) => !t.who && t.date >= t0).forEach((t) => { by[t.date] = (by[t.date] || 0) + 1; });
+  const days = Object.keys(by).sort().slice(0, 6);
+  if (!days.length) return "";
+  return `<div class="kfree" data-help="freedays"><p class="kfree-h">${icon("free")}Disponibilità per le private</p>
+    <ul>${days.map((d) => { const dt = parseDate(d), on = d === S.calD;
+      return `<li><button type="button" class="kfree-d${on ? " on" : ""}" data-act="c-free-day" data-id="${d}" aria-pressed="${on}"
+        aria-label="${fmtDay(d, true)}: ${plural(by[d], "orario libero", "orari liberi")}"><b>${dt.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")} ${dt.getDate()}</b><small>${by[d] === 1 ? "1 orario" : `${by[d]} orari`}</small></button></li>`; }).join("")}</ul></div>`;
+}
+// il giorno scelto nel mese: righe degli appuntamenti
+function kcDay(mini) {
+  const list = coachItems().filter((x) => x.t.date === S.calD);
+  return sect("hDay", cap(fmtDay(S.calD, true)), list.length ? `<ul class="kaps">${list.map(kapRow).join("")}</ul>`
+    : mini ? `<p class="kday-mini">Niente in programma.</p>` // nella Home: una riga, non una carta grande
+    : `<div class="kday-empty">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione in questo giorno.")}</div>`, "", "card kdayc");
+}
+function renderCoachMonth() {
+  S.page = "c-cal";
+  calInit();
   const all = allItems(), box = S.metaErr ? [] : inbox();
   const view = `<div class="chips seg-tabs" role="group" aria-label="Vista" data-help="view">${[["mese", "Mese"], ["elenco", "Elenco"]].map(([k, l]) =>
     `<button type="button" class="chip f" data-act="c-cal-view" data-id="${k}" aria-pressed="${S.calView === k}">${l}</button>`).join("")}</div>`;
@@ -1385,9 +1418,7 @@ function renderCoachMonth() {
     body = list.length ? `<div class="kel">${dayCards(list)}</div>`
       : `<div class="card">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione privata.")}</div>`;
   } else if (kc()) {
-    const list = coachItems().filter((x) => x.t.date === S.calD);
-    body = `${monthGrid()}${sect("hDay", cap(fmtDay(S.calD, true)), list.length ? `<ul class="kaps">${list.map(kapRow).join("")}</ul>`
-      : `<div class="kday-empty">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione in questo giorno.")}</div>`, "", "card kdayc")}`;
+    body = `${monthGrid()}${freeDays()}${kcDay()}`;
   } else if (S.calView === "elenco") {
     const days = [...new Set(all.map((t) => t.date))];
     body = days.length ? days.map((d) => { const dt = parseDate(d), id = `hD${d.replace(/-/g, "")}`;
@@ -1467,7 +1498,7 @@ function renderCoachStats() {
 // lezioni private di un alunno, nel suo profilo (nuova versione): prenotate, richieste, prenota subito
 function lessonsBox(s) {
   const les = lessonsFor(S.meta, s), box = S.metaErr ? [] : inbox().filter((x) => x.s.code === s.code);
-  return sect("hLessons", "Lezioni private", `${les.length ? `<ul class="trs">${les.map((t) => trRow(t, "Lezione privata", "c-edit-slot")).join("")}</ul>`
+  return sect("hLessons", "Lezioni private", `${les.length ? `<ul class="trs">${les.map((t) => trRow(t, LP(), "c-edit-slot")).join("")}</ul>`
       : `<p class="muted">${s.priv ? "Nessuna lezione prenotata." : "Non vede gli orari liberi (si attiva con la matita in basso), ma puoi prenotargli una lezione."}</p>`}
     ${box.length ? `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>` : ""}
     ${S.metaErr ? "" : `<button class="btn ghost wide" data-act="c-book" data-code="${s.code}">${icon("plus")} Prenota una lezione</button>`}`);
@@ -1482,7 +1513,7 @@ function renderCoachStudent(code, tab) {
   let body = "";
   if (tab === "profilo") {
     const gn = groupName(S.meta, s.group), B = beta();
-    const next = [...schedFor(S.meta, s).map((t) => [t, t.gname || "Tutti"]), ...(B ? [] : lessonsFor(S.meta, s).map((t) => [t, "Lezione privata"]))]
+    const next = [...schedFor(S.meta, s).map((t) => [t, t.gname || "Tutti"]), ...(B ? [] : lessonsFor(S.meta, s).map((t) => [t, LP()]))]
       .sort((a, b) => (a[0].date + a[0].time).localeCompare(b[0].date + b[0].time)).slice(0, 3);
     body = `<section class="card profile" aria-labelledby="hTab" data-help="profile">
       <div class="prof-h"><span class="av lg" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
@@ -1675,7 +1706,7 @@ function a11ySheet() {
 // ---------------------------------------------------------- azioni
 const curCode = () => location.hash.split("/")[2];
 const cur = () => findStudent(curCode());
-const KEEP_FOCUS = new Set(["wk-day", "wk-move", "hm-move", "hm-vis", "s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-cal-m", "c-cal-view"]);
+const KEEP_FOCUS = new Set(["wk-day", "wk-move", "hm-move", "hm-vis", "s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-free-day", "c-cal-m", "c-cal-view"]);
 
 async function onClick(e) {
   const el = e.target.closest("[data-act]");
@@ -1711,7 +1742,7 @@ const ACTIONS = {
     const st = S.student, free = (st.open || []).filter((o) => !(st.reqs || {})[o.id]);
     openSheet({ title: "Chiedi una lezione", body: `
       <p class="muted small">Scegli un orario: ${cref("la")} riceve la richiesta e la conferma. Fino a quel momento l'orario resta libero anche per gli altri.</p>
-      ${free.length ? `<ul class="trs">${free.map((t) => trRow(t, "Lezione privata", "s-req")).join("")}</ul>`
+      ${free.length ? `<ul class="trs">${free.map((t) => trRow(t, LP(), "s-req")).join("")}</ul>`
         : `<p class="muted">Al momento non ci sono orari liberi.</p>`}
       <div class="sheet-btns"><button type="button" class="btn ghost" data-act="close">Annulla</button></div>` });
   },
@@ -1732,8 +1763,8 @@ const ACTIONS = {
     const st = S.student, t = (st.lessons || []).find((o) => o.id === el.dataset.id);
     if (!t) return;
     const sent = st.reqs && st.reqs[t.id] && st.reqs[t.id].cancel;
-    openSheet({ title: "Lezione privata", body: `
-      <ul class="trs">${trRow(t, "Lezione privata")}</ul>
+    openSheet({ title: LP(), body: `
+      <ul class="trs">${trRow(t, LP())}</ul>
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
       ${sent ? `<p class="muted">Hai disdetto questa lezione: ${cref("la")} la toglierà dal calendario.</p>`
         : canCancel(t) ? `<p class="muted small">Puoi disdirla fino a ${CANCEL_HOURS} ore prima.</p>`
@@ -2013,15 +2044,16 @@ const ACTIONS = {
   },
   "s-stk"(el) { const x = myStickers(S.student).find((y) => y.id === el.dataset.id); if (x) showStickers([x], false); },
   "c-book"(el) { apptSheet({ date: addDays(1), kind: "les", who: el.dataset.code }); },
-  "c-cal-day"(el) { S.calD = el.dataset.id; renderCoachMonth(); },
-  "c-cal-today"() { const m0 = S.calM; S.calD = today(); S.calM = ym(S.calD); S.calSlide = m0 > S.calM ? -1 : 0; renderCoachMonth(); S.calSlide = 0;
+  "c-cal-day"(el) { S.calD = el.dataset.id; calRedraw(); },
+  "c-free-day"(el) { S.calD = el.dataset.id; S.calM = ym(S.calD); calRedraw(); },
+  "c-cal-today"() { const m0 = S.calM; S.calD = today(); S.calM = ym(S.calD); S.calSlide = m0 > S.calM ? -1 : 0; calRedraw(); S.calSlide = 0;
     const b = $root.querySelector(`.cal-d[data-id="${S.calD}"]`); if (b) restoreFocus(b); },
   "c-cal-m"(el) {
     const [y, m] = S.calM.split("-").map(Number), d = new Date(y, m - 1 + Number(el.dataset.d), 1);
     S.calM = ym(localDate(d));
     S.calD = S.calM === ym(today()) ? today() : `${S.calM}-01`;
     S.calSlide = Number(el.dataset.d);
-    renderCoachMonth(); S.calSlide = 0;
+    calRedraw(); S.calSlide = 0;
     toast(cap(d.toLocaleDateString("it-IT", { month: "long", year: "numeric" })));
   },
   // calendario della settimana (Kiss & Cry, solo modalità sviluppo)
@@ -2029,7 +2061,7 @@ const ACTIONS = {
   // Home su misura (Kiss & Cry, solo modalità sviluppo)
   "hm-edit"() { S.homeEdit = homeRole(); wkRedraw(); requestAnimationFrame(() => { const h = document.getElementById("hHm"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: false }); } }); },
   "hm-done"() { S.homeEdit = ""; wkRedraw(); window.scrollTo(0, 0); ok("Home salvata"); },
-  "hm-reset"() { const r = homeRole(); saveHome(r, { order: HOME_BLOCKS[r].map((x) => x[0]), hide: [] }); wkRedraw(); ok("Ordine iniziale"); },
+  "hm-reset"() { const r = homeRole(); saveHome(r, { order: HOME_BLOCKS[r].map((x) => x[0]), hide: HOME_BLOCKS[r].filter((x) => x[5]).map((x) => x[0]) }); wkRedraw(); ok("Ordine iniziale"); },
   "hm-move"(el) {
     const r = homeRole(), p = homeOf(r), ids = [...p.order], i = ids.indexOf(el.dataset.id), j = i + Number(el.dataset.d);
     if (i < 0 || j < 0 || j >= ids.length) return;
@@ -2431,7 +2463,7 @@ function slotSheet(t) {
   // nuova versione: si può prenotare per qualunque alunno; in cima chi l'ha chiesto, da confermare con un tocco
   const privs = B ? S.students : S.students.filter((x) => x.priv || (t && x.code === t.who));
   const asks = B ? inbox().filter((x) => x.t.id === t.id) : [];
-  openSheet({ title: t ? (B && !t.who ? "Orario libero" : "Lezione privata") : "Nuovi orari liberi", body: `
+  openSheet({ title: t ? (B && !t.who ? OL() : LP()) : kc() ? "Orari liberi" : "Nuovi orari liberi", body: `
     ${asks.length ? `<h3 class="cat">${asks[0].kind === "cancel" ? "Disdetta" : asks.length === 1 ? "Chi l'ha chiesto" : `L'hanno chiesto in ${asks.length}`}</h3>
       <ul class="trs reqs">${asks.map(inboxRow).join("")}</ul>` : ""}
     <div class="two"><label>Data<input type="date" name="date" required value="${esc(t ? t.date : addDays(1))}"></label>

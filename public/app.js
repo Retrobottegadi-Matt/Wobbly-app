@@ -31,7 +31,6 @@ const S = { coach: null, students: [], student: null, reorder: false, q: "", gf:
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const today = () => localDate();
-const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 const fmtLong = (d) => (d ? new Date(`${d}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "");
 function fmtWhen(ts) {
   if (!ts) return "";
@@ -69,7 +68,7 @@ function toast(msg, kind = "") {
   const t = ensureToast();
   clearTimeout(toastTimer); clearTimeout(toastSet);
   t.textContent = ""; // svuota prima: così anche un messaggio uguale al precedente viene riletto
-  toastSet = setTimeout(() => { t.textContent = msg; t.dataset.kind = beta() ? kind : ""; t.classList.remove("idle"); }, 50);
+  toastSet = setTimeout(() => { t.textContent = msg; t.dataset.kind = kind; t.classList.remove("idle"); }, 50);
   toastTimer = setTimeout(() => { t.classList.add("idle"); t.textContent = ""; }, kind === "err" ? 5500 : 3500);
 }
 const ok = (msg) => toast(msg, "ok");
@@ -81,7 +80,6 @@ const oops = (msg) => toast(msg, "err");
 const ASK_VERB = [[/^(vuoi )?togliere/i, "Togli"], [/^eliminare/i, "Elimina"], [/^disdire/i, "Disdici"], [/^scollegare/i, "Scollega"],
   [/^disabilitare/i, "Disabilita"], [/^generare/i, "Genera"], [/^sostituire/i, "Sostituisci"], [/^annullare/i, "Sì, annulla"], [/^uscire/i, "Esci senza salvare"]];
 function ask(text, { yes, danger } = {}) {
-  if (!beta()) return Promise.resolve(confirm(text));
   const v = ASK_VERB.find(([re]) => re.test(text));
   yes = yes || (v ? v[1] : /ripristinarli/i.test(text) ? "Ripristina" : /aggiungere lo stesso/i.test(text) ? "Aggiungi lo stesso" : "Conferma");
   if (danger === undefined) danger = /^(Elimina|Togli|Disdici|Scollega|Disabilita|Sostituisci|Esci)/.test(yes);
@@ -133,7 +131,6 @@ function clearErr(el) {
 // segna l'errore su un campo del pannello aperto, lo annuncia e porta lì il focus; restituisce false (il pannello resta aperto)
 function bad(name, msg) {
   const el = $sheet.querySelector(`[name="${name}"]:not(:disabled)`);
-  if (!beta()) { toast(msg); return false; }
   fieldErr(el, msg); oops(msg);
   if (el) { el.closest("details")?.setAttribute("open", ""); el.focus(); }
   return false;
@@ -170,7 +167,7 @@ function restoreFocus(el) {
 }
 function fail(e) {
   console.error(e);
-  const m = e && e.code === "permission-denied" ? "Permesso negato." : beta() ? "Non salvato: controlla la connessione e riprova." : "Operazione non riuscita. Controlla la connessione.";
+  const m = e && e.code === "permission-denied" ? "Permesso negato." : "Non salvato: controlla la connessione e riprova.";
   toast(m, "err");
 }
 const clearSubs = () => { unsub.forEach((f) => f && f()); unsub = []; };
@@ -182,17 +179,11 @@ const pct = (s) => {
 const checksDone = (s) => (s.plan || []).filter((x) => s.checks && s.checks[x.id]).length;
 // soprannome vuoto o già usato da un altro alunno (nuova versione: due "Giulia" uguali confondono)
 const nameErr = (v, self = "") => (!(v || "").trim() ? "Scrivi un nome."
-  : beta() && S.students.some((x) => x.code !== self && norm(x.name) === norm(v)) ? "C'è già un alunno con questo soprannome: aggiungi un'iniziale." : "");
+  : S.students.some((x) => x.code !== self && norm(x.name) === norm(v)) ? "C'è già un alunno con questo soprannome: aggiungi un'iniziale." : "");
 const findStudent = (code) => S.students.find((s) => s.code === code);
 const inviteLink = (code) => `${location.origin}${location.pathname}?c=${code}`;
 const avatarColor = (name) => AV[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
 const LS_DEV = "pg_dev";
-// Nuova versione (navigazione più semplice, calendario del mese, aiuto "?", pulizia degli appuntamenti passati):
-// per ora solo in modalità sviluppo, dove si può confrontare con quella attuale. Quando viene approvata,
-// beta() diventa sempre vero e il codice della versione attuale si toglie.
-// La "nuova versione" (prima solo in modalità sviluppo) è ora l'app per tutti (approvata dall'utente il 27/11).
-// beta() resta come segnaposto: i rami per la versione vecchia rimasti nel codice non vengono più usati.
-const beta = () => true;
 const demoBanner = () => {
   if (!be || !be.demo) return "";
   if (be.dev) return `<div class="demo dev"><b>Modalità sviluppo</b>: dati di esempio, solo in questo browser.
@@ -217,8 +208,8 @@ function paint(html) {
   if (tourOn()) requestAnimationFrame(tourPlace); // la guida resta sull'elemento anche dopo un ridisegno
   delete $root.dataset.view;
   $root.classList.remove("enter");
-  if (animateNext) { animateNext = false; $root.dataset.dir = S.dir || ""; void $root.offsetWidth; $root.classList.add("enter"); if (beta()) countUp(); }
-  if (beta()) navGlide();
+  if (animateNext) { animateNext = false; $root.dataset.dir = S.dir || ""; void $root.offsetWidth; $root.classList.add("enter"); countUp(); }
+  navGlide();
   if (flashSel) {
     const el = $root.querySelector(flashSel); flashSel = null;
     if (el) (el.dataset.act === "c-move" ? el.closest("li") : el).classList.add("just");
@@ -257,7 +248,7 @@ function celebrate() {
 // senza connessione (nuova versione): una striscia lo dice finché non torna
 function netBanner() {
   let b = document.getElementById("offline");
-  if (!(beta() && navigator.onLine === false)) { if (b) b.remove(); return !!b; }
+  if (navigator.onLine !== false) { if (b) b.remove(); return !!b; }
   if (!b) {
     b = document.createElement("p"); b.id = "offline"; b.setAttribute("role", "status");
     b.innerHTML = `${icon("alert")}<span>Sei offline: le modifiche partono appena torna la connessione.</span>`;
@@ -328,7 +319,6 @@ function route() {
   clearSubs();
   endTour(false);
   closeSheet();
-  document.documentElement.classList.toggle("beta", beta());
   netBanner();
   const r = pageRank();
   S.dir = lastRank === null || Math.floor(r / 10) !== Math.floor(lastRank / 10) ? "" : r > lastRank ? "r" : r < lastRank ? "l" : "";
@@ -428,9 +418,9 @@ function renderCodeEntry(msg = "") {
     <input id="codeIn" class="code-in" autocomplete="off" autocapitalize="characters" spellcheck="false"
       placeholder="XXXX-XXXX-XXXX" maxlength="600" inputmode="text" ${msg ? 'aria-invalid="true" aria-describedby="codeErr"' : ""}>
     ${msg ? `<p class="err" id="codeErr" role="alert">${esc(msg)}</p>` : ""}
-    ${beta() && navigator.clipboard && navigator.clipboard.readText ? `<button type="button" class="btn ghost wide" data-act="code-paste">${icon("copy")} Incolla il codice</button>` : ""}
+    ${navigator.clipboard && navigator.clipboard.readText ? `<button type="button" class="btn ghost wide" data-act="code-paste">${icon("copy")} Incolla il codice</button>` : ""}
     <button class="btn wide" type="submit">Apri la mia scheda</button>
-    ${beta() ? `<p class="muted small">Puoi incollare anche tutto il messaggio dell'invito: il codice lo trovo io.</p>` : ""}
+    <p class="muted small">Puoi incollare anche tutto il messaggio dell'invito: il codice lo trovo io.</p>
   </form>
   ${be.dev ? `<div class="card"><h2 class="h3">Entra come allenatrice</h2>
       <p class="muted small">Con gli alunni di esempio: puoi provare tutto senza toccare i dati veri.</p>
@@ -465,10 +455,10 @@ const sect = (id, title, body, right = "", cls = "card") => `<section class="sec
 // barra flottante in basso; action = pulsante tondo accanto (azione principale della schermata)
 // badges: { chiave: numero } → pallino con il numero sull'icona (es. richieste da confermare)
 // nuova versione: solo icone (il nome resta per VoiceOver)
-const tabbar = (items, on, action = "", badges = {}) => `<div class="dock"><nav class="bnav${beta() ? " ico" : ""}" aria-label="Sezioni" data-help="nav" data-who="${items[0][0]}">${items
-  .map(([href, ic, l, k]) => { const b = badges[k] || 0; return `<a href="${href}" class="${k === on ? "on" : ""}"${k === on ? ' aria-current="page"' : ""}>${icon(ic)}${b ? `<b class="badge" aria-hidden="true">${b}</b>` : ""}<span${beta() ? ' class="sr"' : ""}>${l}${b ? `<i class="sr">, ${b} da confermare</i>` : ""}</span></a>`; }).join("")}</nav>${action}</div>`;
+const tabbar = (items, on, action = "", badges = {}) => `<div class="dock"><nav class="bnav ico" aria-label="Sezioni" data-help="nav" data-who="${items[0][0]}">${items
+  .map(([href, ic, l, k]) => { const b = badges[k] || 0; return `<a href="${href}" class="${k === on ? "on" : ""}"${k === on ? ' aria-current="page"' : ""}>${icon(ic)}${b ? `<b class="badge" aria-hidden="true">${b}</b>` : ""}<span class="sr">${l}${b ? `<i class="sr">, ${b} da confermare</i>` : ""}</span></a>`; }).join("")}</nav>${action}</div>`;
 // pulsante "?" (nuova versione): spiega la pagina
-const helpBtn = () => (beta() ? `<button class="icon" data-act="help" data-help="help" aria-label="Aiuto: come funziona questa pagina">${icon("help")}</button>` : "");
+const helpBtn = () => `<button class="icon" data-act="help" data-help="help" aria-label="Aiuto: come funziona questa pagina">${icon("help")}</button>`;
 const STUDENT_TABS = [["#/", "home", "Oggi", "oggi"], ["#/progressi", "chart", "Progressi", "progressi"], ["#/profilo", "user", "Profilo", "profilo"]];
 // nome dell'allenatrice nei testi dell'alunno (modalità sviluppo, copiato da meta nel documento dell'alunno);
 // senza nome restano le frasi di sempre. html = false per gli avvisi (che usano textContent)
@@ -562,7 +552,7 @@ function markIntro(r) { try { const o = JSON.parse(localStorage.getItem(LS_INTRO
 const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 // vero se la presentazione sta per aprirsi: chi chiama (sticker) aspetta che si chiuda
 function maybeIntro(r) {
-  if (!beta() || introOn || introSeen(r)) return introOn;
+  if (introOn || introSeen(r)) return introOn;
   introOn = true;
   setTimeout(() => {
     if (!$sheet.hidden || askOpen() || tourOn() || stkOpen || !document.contains($root.querySelector(".dock"))) { introOn = false; return; }
@@ -620,7 +610,7 @@ function showIntro(r, opener = null) {
 // sticker nuovi dell'alunno: a tutto schermo uno alla volta (dopo la presentazione, se è aperta)
 function stickerCheck() {
   const s = S.student;
-  if (!beta() || !s || !S.page.startsWith("s-")) return;
+  if (!s || !S.page.startsWith("s-")) return;
   const seen = seenStickers(), fresh = myStickers(s).filter((x) => !seen.has(x.id)).reverse();
   if (fresh.length) setTimeout(() => showStickers(fresh), 350);
 }
@@ -636,7 +626,7 @@ function renderStudent(view = "oggi") {
   if (view === "impara") body = learnPage(s);
   else if (view === "progressi") {
     const items = (s.progress || []).length, dn = (s.progress || []).filter((x) => x.status === "done").length;
-    const stk = beta() ? myStickers(s) : [];
+    const stk = myStickers(s);
     body = `${head("Progressi", `Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}`, helpBtn())}
     ${stk.length ? sect("hStickers", "I tuoi sticker", `${stickerWall(stk, "s-stk")}<p class="muted small">Tocca uno sticker per rivederlo.</p>`) : ""}
     ${!items ? `<div class="card">${empty("chart", "Ancora nessun elemento", "Qui vedrai gli elementi tecnici e a che punto sei.")}</div>` : `<div class="card sum-card" data-help="sum"><div class="big-pct"><b>${pct(s)}%</b><span>${items ? `${dn} di ${items} elementi completati` : "Ancora nessun elemento"}</span></div>${progressBar(s)}</div>
@@ -648,7 +638,7 @@ function renderStudent(view = "oggi") {
       ${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
     ${sect("hSet", "Impostazioni", `<ul class="menu">
       <li><button type="button" class="mi" data-act="a11y">${icon("a11y")}<span>Accessibilità</span>${icon("chevron", "chev")}</button></li>
-      ${beta() ? `<li><button type="button" class="mi" data-act="intro" data-help="intro">${icon("help")}<span>Rivedi la presentazione</span>${icon("chevron", "chev")}</button></li>` : ""}
+      <li><button type="button" class="mi" data-act="intro" data-help="intro">${icon("help")}<span>Rivedi la presentazione</span>${icon("chevron", "chev")}</button></li>
       <li><button type="button" class="mi danger-row" data-act="s-logout" aria-describedby="logoutHelp">${icon("logout")}<span>Scollega questo telefono</span></button>
         <small class="mi-help" id="logoutHelp">Per rientrare ti servirà di nuovo il codice dell'invito.</small></li></ul>`, "", "plain")}`;
   } else if (kc()) body = studentTodayKC(s);
@@ -656,7 +646,7 @@ function renderStudent(view = "oggi") {
     const plan = s.plan || [], done = checksDone(s);
     const up = studentAgenda(s), first = up[0], next = up.slice(1, 3);
     body = `${head(`Ciao, ${esc(s.name)}`, longToday(), helpBtn())}
-    ${beta() ? weekStrip(up) : ""}
+    ${weekStrip(up)}
     ${first ? feature(first.t, first.who, first.act, first.act ? "La tua prossima lezione" : "Il tuo prossimo allenamento") : ""}
     ${next.length ? sect("hNext", "Poi in calendario",
       `<ul class="trs">${next.map((x) => trRow(x.t, x.who, x.act)).join("")}</ul>`) : ""}
@@ -746,7 +736,7 @@ function progressList(raw, mode) {
     <ul class="prog" ${mode === "student" ? "" : `data-drag="prog" data-group="${g.lv}|${esc(c.cat)}"`}>${c.items.map((i, k) => progRow(i, mode, k, c.items.length)).join("")}</ul>`).join("")}`).join("")}`;
 }
 function progRow(i, mode, k, n) {
-  const meta = `${i.status === "done" && i.date ? `<small>Completato il ${beta() ? fmtLong(i.date) : fmtDate(i.date)}</small>` : ""}
+  const meta = `${i.status === "done" && i.date ? `<small>Completato il ${fmtLong(i.date)}</small>` : ""}
     ${i.note ? `<small class="note">${esc(i.note)}</small>` : ""}`;
   const how = mode === "student" && be.dev && lessonFor(i.name);
   const txt = `<span class="txt"><b>${esc(i.name)}</b>${meta}${how ? `<a class="more how" href="#/impara/${how.id}">${icon("book")} Come si fa</a>` : ""}</span>`;
@@ -825,7 +815,7 @@ function renderCoach(view, tab) {
 // nuova versione: allenamenti e lezioni dei giorni passati si cancellano da soli, una volta per sessione,
 // solo con i dati arrivati dal server (una copia vecchia dalla cache potrebbe cancellare modifiche fatte da un altro telefono)
 function cleanPast() {
-  if (!beta() || S.cleaned || S.metaErr || S.metaCache) return;
+  if (S.cleaned || S.metaErr || S.metaCache) return;
   S.cleaned = true;
   const t0 = today();
   if (S.meta.trainings.some((t) => t.date < t0) || S.meta.slots.some((t) => t.date < t0)) saveMeta(S.meta).catch((e) => console.warn(e));
@@ -866,7 +856,7 @@ function renderCoachLogin(u) {
 const coachTop = (title, eyebrow) => head(title, eyebrow, `<div class="top-acts">${helpBtn()}<button class="icon" data-act="c-settings" data-help="settings" aria-label="Impostazioni">${icon("settings")}</button></div>`);
 // barra flottante: Oggi / Alunni / Calendario (+ azione principale della schermata)
 const COACH_TABS = [["#/coach", "home", "Oggi", ""], ["#/coach/alunni", "users", "Alunni", "alunni"], ["#/coach/calendario", "calendar", "Calendario", "calendario"]];
-const bnav = (on, action = "") => tabbar(COACH_TABS, on, action, beta() && !S.metaErr ? { "": inbox().length } : {});
+const bnav = (on, action = "") => tabbar(COACH_TABS, on, action, S.metaErr ? {} : { "": inbox().length });
 const fab = (act, label, ic = "plus") => `<button class="fab" data-act="${act}" data-help="fab" aria-label="${label}">${icon(ic)}</button>`;
 const metaWarn = () => S.metaErr ? `<div class="card warn" role="note"><b>Gruppi e allenamenti non disponibili.</b>
   <p class="small">Va aggiornata la regola di sicurezza del database (Firestore → Regole): vedi la guida.</p></div>` : "";
@@ -874,7 +864,7 @@ const upcoming = () => sortTrainings(S.meta.trainings.filter((t) => t.date >= to
 const nameOf = (code) => (S.students.find((x) => x.code === code) || {}).name || "Alunno eliminato";
 const upSlots = () => sortTrainings(S.meta.slots.filter((t) => t.date >= today()));
 // Home: allenamenti e lezioni prenotate insieme
-const coachAgenda = () => [...upcoming().map((t) => ({ t, who: beta() ? `Allenamento · ${whoOf(t)}` : whoOf(t), act: "c-edit-tr" })),
+const coachAgenda = () => [...upcoming().map((t) => ({ t, who: `Allenamento · ${whoOf(t)}`, act: "c-edit-tr" })),
   ...upSlots().filter((t) => t.who).map((t) => ({ t, who: `${LP()} · ${nameOf(t.who)}`, act: "c-edit-slot" }))]
   .sort((a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || "")));
 // richieste e disdette degli alunni, da confermare con un tocco
@@ -888,11 +878,6 @@ function inbox() {
   }
   return out.sort((a, b) => (a.t.date + a.t.time).localeCompare(b.t.date + b.t.time) || a.at - b.at);
 }
-const slotWho = (t) => {
-  if (t.who) return `Prenotata · ${nameOf(t.who)}`;
-  const n = S.students.filter((s) => s.reqs && s.reqs[t.id] && !s.reqs[t.id].st && !s.reqs[t.id].cancel).length;
-  return n ? `Libero · ${n === 1 ? "1 richiesta" : `${n} richieste`}` : "Libero";
-};
 const whoOf = (t) => (t.group ? groupName(S.meta, t.group) || "Gruppo eliminato" : "Tutti");
 const inGroup = (id) => S.students.filter((s) => (s.group || "") === id).length;
 const nAlunni = (n) => (n === 1 ? "1 alunno" : `${n} alunni`);
@@ -919,7 +904,7 @@ function screenInfo() {
 
 // carta in evidenza (blu con il "sole"): il prossimo allenamento in cima alla schermata Oggi
 function feature(t, who, act, label) {
-  const inner = `<span class="sun" aria-hidden="true">${icon(beta() ? (t.dur ? "user" : "skate") : "calendar")}</span>
+  const inner = `<span class="sun" aria-hidden="true">${icon(t.dur ? "user" : "skate")}</span>
     <span class="feat-k">${label}</span>
     <b class="feat-t">${fmtDay(t.date)}</b>
     <span class="feat-s">${[t.time, who, t.place].filter(Boolean).map(esc).join(" · ")}</span>
@@ -956,7 +941,7 @@ function renderCoachHome() {
       <li class="stat"><span>${icon("users")}Alunni</span><b><span data-count="${n}">${n}</span></b></li>
       <li class="stat"><span>${icon("chart")}Media progressi</span><b>${n ? `<span data-count="${avg}">${avg}</span>%` : "–"}</b></li>
       <li class="stat"><span>${icon("clock")}Attivi in 7 giorni</span><b><span data-count="${active}">${active}</span><small> su ${n}</small></b></li>
-    </ul>${beta() ? `<a class="btn ghost wide" href="#/coach/statistiche">${icon("chart")} Tutte le statistiche</a>` : ""}</section>
+    </ul><a class="btn ghost wide" href="#/coach/statistiche">${icon("chart")} Tutte le statistiche</a></section>
   ${box.length ? sect("hInbox", "Da confermare", `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>`) : ""}
   ${first ? feature(first.t, first.who, S.metaErr ? "" : first.act, first.act === "c-edit-slot" ? "Prossima lezione privata" : "Prossimo allenamento") : ""}
   ${first && !next.length ? "" : sect("hNext", first ? "Poi in calendario" : "Prossimi allenamenti",
@@ -1226,17 +1211,12 @@ function party() {
 // ---------------------------------------------------------- Alunni (elenco con gruppi e ricerca)
 const norm = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const SEARCH_MIN = 6; // la ricerca compare da 6 alunni in su
-const byGroup = (s) => !S.gf || (S.gf === "none" ? !s.group : S.gf === "priv" ? !!s.priv : s.group === S.gf);
+const byGroup = (s) => !S.gf || !!s.priv; // unico filtro: "Lezioni private"
 const shownStudents = () => { const q = norm(S.q); return S.students.filter((s) => byGroup(s) && (!q || norm(s.name).includes(q))); };
 
 function gfChips() {
-  const anyPriv = S.students.some((s) => s.priv);
-  if (beta()) return anyPriv ? [["", "Tutti"], ["priv", "Lezioni private"]].map(([k, l]) =>
+  return S.students.some((s) => s.priv) ? [["", "Tutti"], ["priv", "Lezioni private"]].map(([k, l]) =>
     `<button class="chip f" data-act="c-gf" data-id="${k || "all"}" aria-pressed="${S.gf === k}">${l}</button>`).join("") : "";
-  if (!S.meta.groups.length && !anyPriv) return "";
-  const opts = [["", "Tutti"], ...S.meta.groups.map((g) => [g.id, g.name]), ...(S.meta.groups.length && inGroup("") ? [["none", "Senza gruppo"]] : []),
-    ...(anyPriv ? [["priv", "Lezioni private"]] : [])];
-  return opts.map(([k, l]) => `<button class="chip f" data-act="c-gf" data-id="${k || "all"}" aria-pressed="${S.gf === k}">${esc(l)}</button>`).join("");
 }
 
 // nuova versione: righe semplici (nome, livello, %), divise per gruppo; i gruppi si gestiscono qui
@@ -1266,23 +1246,6 @@ function groupedRows() {
   return parts.join("") + newG;
 }
 
-function studentRows() {
-  if (beta()) return groupedRows();
-  if (!S.students.length) return `<div class="card">${empty("users", "Ancora nessun alunno", "Tocca + per aggiungerne uno e mandargli l'invito.")}</div>`;
-  const shown = shownStudents();
-  if (!shown.length) return `<div class="card"><p class="muted">${S.q ? `Nessun alunno corrisponde a “${esc(S.q)}”.` : "Nessun alunno in questo gruppo."}</p></div>`;
-  return `<ul class="students">${shown.map((s) => {
-      const done = checksDone(s), tot = (s.plan || []).length, gn = groupName(S.meta, s.group);
-      return `<li><a href="#/coach/${s.code}" class="card stu">
-        <span class="av" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
-        <span class="stu-main"><span class="row"><b>${esc(s.name)}</b><span class="pill">${pct(s)}%</span></span>
-        ${progressBar(s)}
-        <small class="muted">${[lvlOf(s) ? LEVEL_LABEL[lvlOf(s)] : "", gn ? esc(gn) : "", s.priv ? "Lezioni private" : ""].filter(Boolean).join(" · ")}</small>
-        <small class="muted">Scheda: ${done}/${tot} spuntati${s.checksAt && done ? ` · ${fmtWhen(s.checksAt)}` : ""}</small></span>
-      </a></li>`;
-    }).join("")}</ul>`;
-}
-
 let countTimer = null;
 function announceCount() {
   clearTimeout(countTimer);
@@ -1298,7 +1261,7 @@ function refreshList() {
   $root.classList.remove("enter"); // le righe filtrate non rifanno l'animazione d'entrata
   const gf = document.getElementById("gfBox");
   if (gf) gf.innerHTML = gfChips();
-  document.getElementById("stuList").innerHTML = studentRows();
+  document.getElementById("stuList").innerHTML = groupedRows();
   const c = document.getElementById("stuTot");
   if (c) c.textContent = nAlunni(S.students.length);
 }
@@ -1316,7 +1279,7 @@ function renderCoachList() {
     <input id="stuSearch" type="search" placeholder="Cerca alunno" autocomplete="off" autocorrect="off" spellcheck="false"
       enterkeyhint="search" value="${esc(S.q)}" aria-describedby="stuCount"></div>` : ""}
   <p id="stuCount" class="sr" aria-live="polite"></p>
-  <div id="stuList" data-help="list">${studentRows()}</div>
+  <div id="stuList" data-help="list">${groupedRows()}</div>
   ${bnav("alunni", fab("c-new", "Nuovo alunno"))}`);
   $root.dataset.view = "list";
   const inp = document.getElementById("stuSearch");
@@ -1512,8 +1475,8 @@ function renderCoachStudent(code, tab) {
   const tabs = [["profilo", "Profilo"], ["progressi", "Progressi"], ["scheda", "Scheda"], ["invito", "Invito"]];
   let body = "";
   if (tab === "profilo") {
-    const gn = groupName(S.meta, s.group), B = beta();
-    const next = [...schedFor(S.meta, s).map((t) => [t, t.gname || "Tutti"]), ...(B ? [] : lessonsFor(S.meta, s).map((t) => [t, LP()]))]
+    const gn = groupName(S.meta, s.group);
+    const next = [...schedFor(S.meta, s).map((t) => [t, t.gname || "Tutti"])]
       .sort((a, b) => (a[0].date + a[0].time).localeCompare(b[0].date + b[0].time)).slice(0, 3);
     body = `<section class="card profile" aria-labelledby="hTab" data-help="profile">
       <div class="prof-h"><span class="av lg" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
@@ -1521,15 +1484,12 @@ function renderCoachStudent(code, tab) {
         <small>${LEVEL_LABEL[lvlOf(s) || "base"]} · ${gn ? esc(gn) : "Nessun gruppo"}${s.priv ? " · Lezioni private" : ""}</small></div></div>
       ${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : `<p class="muted">Nessuna descrizione.</p>`}
     </section>
-    ${B ? sect("hStickers", "Sticker", `${myStickers(s).length ? `${stickerWall(myStickers(s).slice(0, 8), "c-stk-del")}<p class="muted small">Tocca uno sticker per toglierlo.</p>`
+    ${sect("hStickers", "Sticker", `${myStickers(s).length ? `${stickerWall(myStickers(s).slice(0, 8), "c-stk-del")}<p class="muted small">Tocca uno sticker per toglierlo.</p>`
       : `<p class="muted">Un piccolo incoraggiamento: lo vedrà arrivare animato nella sua app.</p>`}
-      <button class="btn wide" data-act="c-stk" data-code="${s.code}">${icon("gift")} Manda uno sticker</button>`) : ""}
-    ${B ? lessonsBox(s) : ""}
-    ${B ? sect("hSn", "Prossimi allenamenti", next.length ? `<ul class="trs">${next.map(([t, w]) => trRow(t, w)).join("")}</ul>`
-        : `<p class="muted">Nessun allenamento in programma${gn ? " per il suo gruppo" : ""}.</p>`).replace('data-help="sn"', 'data-help="agenda"')
-      : `<section class="card" aria-labelledby="hSn" data-help="agenda"><h2 class="h3" id="hSn">Prossimi allenamenti</h2>
-      ${next.length ? `<ul class="trs">${next.map(([t, w]) => trRow(t, w)).join("")}</ul>`
-        : `<p class="muted">Nessun allenamento in programma${gn ? " per il suo gruppo" : ""}.</p>`}</section>`}`;
+      <button class="btn wide" data-act="c-stk" data-code="${s.code}">${icon("gift")} Manda uno sticker</button>`)}
+    ${lessonsBox(s)}
+    ${sect("hSn", "Prossimi allenamenti", next.length ? `<ul class="trs">${next.map(([t, w]) => trRow(t, w)).join("")}</ul>`
+        : `<p class="muted">Nessun allenamento in programma${gn ? " per il suo gruppo" : ""}.</p>`).replace('data-help="sn"', 'data-help="agenda"')}`;
   } else if (tab === "progressi") {
     const n = (s.progress || []).length, ro = S.reorder === "progressi" && n > 1;
     const dn = (s.progress || []).filter((x) => x.status === "done").length;
@@ -1557,16 +1517,15 @@ function renderCoachStudent(code, tab) {
   } else {
     body = `<section class="card invite" aria-labelledby="hTab" data-help="invite"><h2 class="sr" id="hTab">Invito</h2>
       <p>Manda questo invito a <b>${esc(s.name)}</b>. Chi ha il link o il codice vede solo questa scheda.</p>
-      ${beta() ? `<button type="button" class="bigcode tap" data-act="c-copy-code" data-help="code" aria-label="Codice: ${[...fmtCode(s.code)].join(" ")}. Tocca per copiarlo">${fmtCode(s.code)}<small>${icon("copy")} Tocca per copiarlo</small></button>
+      <button type="button" class="bigcode tap" data-act="c-copy-code" data-help="code" aria-label="Codice: ${[...fmtCode(s.code)].join(" ")}. Tocca per copiarlo">${fmtCode(s.code)}<small>${icon("copy")} Tocca per copiarlo</small></button>
       <fieldset class="seg inv-what" data-help="what"><legend>Cosa mandi</legend><div class="seg-opts">
         ${[["link", "Link e codice"], ["code", "Solo il codice"]].map(([k, l]) => `<label class="seg-opt"><input type="radio" name="invWhat" value="${k}" ${invWhat() === k ? "checked" : ""}><span>${l}</span></label>`).join("")}
       </div></fieldset>
-      <p class="muted small" id="invWhy">${INV_WHY[invWhat()]}</p>`
-      : `<div class="bigcode" aria-label="Codice: ${[...fmtCode(s.code)].join(" ")}">${fmtCode(s.code)}</div>`}
+      <p class="muted small" id="invWhy">${INV_WHY[invWhat()]}</p>
       <div class="grid2">
         <button class="btn" data-act="c-wa">${icon("chat")} WhatsApp</button>
         <button class="btn" data-act="c-mail">${icon("mail")} Email</button>
-        ${beta() ? `<button class="btn ghost" data-act="c-copy-code">${icon("copy")} Copia codice</button>` : ""}
+        <button class="btn ghost" data-act="c-copy-code">${icon("copy")} Copia codice</button>
         <button class="btn ghost" data-act="c-copy">${icon("link")} Copia link</button>
         ${navigator.share ? `<button class="btn ghost" data-act="c-share">${icon("share")} Condividi…</button>` : ""}
       </div>
@@ -1623,12 +1582,12 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
   f.onsubmit = async (e) => {
     e.preventDefault();
     const sub = e.submitter;
-    if (!(sub && sub.hasAttribute("formnovalidate")) && !(beta() ? checkForm(f) : f.reportValidity())) return;
+    if (!(sub && sub.hasAttribute("formnovalidate")) && !checkForm(f)) return;
     const btns = f.querySelectorAll("[type=submit]");
     btns.forEach((b) => { b.disabled = true; });
     // nuova versione: mentre salva il pulsante lo dice (e non si può premere due volte)
     const label = sub && sub.innerHTML;
-    if (beta() && sub) { f.setAttribute("aria-busy", "true"); sub.classList.add("busy"); }
+    if (sub) { f.setAttribute("aria-busy", "true"); sub.classList.add("busy"); }
     try { if ((await onSubmit(new FormData(f), sub)) !== false) { f.dataset.dirty = ""; closeSheet(); } }
     catch (err) { fail(err); }
     if (sub && document.contains(sub)) { sub.classList.remove("busy"); sub.innerHTML = label; }
@@ -1643,7 +1602,7 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
 }
 async function canLeave() {
   const f = $sheet.querySelector("form");
-  if (!beta() || !f || !f.dataset.dirty) return true;
+  if (!f || !f.dataset.dirty) return true;
   return ask("Uscire senza salvare? Le modifiche andranno perse.");
 }
 function closeSheet() {
@@ -1854,8 +1813,8 @@ const ACTIONS = {
       <ul class="menu">${be.dev ? mi("c-name", "user", S.meta.coach ? `Il tuo nome: ${esc(S.meta.coach)}` : "Il tuo nome", "Lo vedono anche gli alunni.") : ""}
         ${mi("a11y", "a11y", "Accessibilità")}
         ${mi("c-transfer", "phone", "Aggiungi un dispositivo", "Per usare l'app su un altro telefono o dopo averlo cambiato.")}
-        ${beta() ? mi("intro", "help", "Rivedi la presentazione") : ""}</ul>
-      ${beta() ? `<h3 class="cat">Alunni</h3><ul class="menu">${mi("c-cat", "skate", "Elementi del pattinaggio", "I nomi che proponi in «Aggiungi elementi»: puoi cambiarli, aggiungerne e toglierli.")}</ul>` : ""}
+        ${mi("intro", "help", "Rivedi la presentazione")}</ul>
+      <h3 class="cat">Alunni</h3><ul class="menu">${mi("c-cat", "skate", "Elementi del pattinaggio", "I nomi che proponi in «Aggiungi elementi»: puoi cambiarli, aggiungerne e toglierli.")}</ul>
       <h3 class="cat">Backup</h3>
       <ul class="menu">${mi("c-export", "download", "Esporta backup")}
         ${mi("c-import", "upload", "Ripristina da backup", "Il backup è un file sul tuo telefono: tienine una copia ogni tanto.")}</ul>
@@ -1908,7 +1867,7 @@ const ACTIONS = {
     openSheet({ title: "Nuovo alunno", focus: "input", body: `
       <label>Soprannome<input name="name" required maxlength="40" placeholder="Es. Giulia B." aria-describedby="nameHelp"></label>
       ${levelSeg("base")}
-      ${groupSelect(S.gf && S.gf !== "none" ? S.gf : "")}
+      ${groupSelect("")}
       <p class="muted small" id="nameHelp">Usa solo un nome o un soprannome: niente cognome, email o telefono.
       L'invito lo mandi tu da WhatsApp o email, l'app non salva contatti.</p>
       ${sheetBtns("Crea")}`,
@@ -1944,12 +1903,10 @@ const ACTIONS = {
       <fieldset class="seg"><legend>Stato</legend><div class="seg-opts">
         ${Object.keys(STATUS).map((k) => `<label class="seg-opt ${k}"><input type="radio" name="status" value="${k}" ${k === p.status ? "checked" : ""}>${stPill(k)}</label>`).join("")}
       </div></fieldset>
-      ${beta() ? "" : levelSeg(p.level)}
-      ${beta() ? "" : `<label>Categoria<select name="cat">${CATEGORIES.map((c) => `<option ${c === p.cat ? "selected" : ""}>${c}</option>`).join("")}</select></label>`}
-      <label id="doneDate"${beta() && p.status !== "done" ? " hidden" : ""}>${beta() ? "Completato il" : "Data completamento"}<input type="date" name="date" value="${esc(p.date)}"></label>
+      <label id="doneDate"${p.status !== "done" ? " hidden" : ""}>Completato il<input type="date" name="date" value="${esc(p.date)}"></label>
       <label>Note<textarea name="note" rows="3" maxlength="500" placeholder="Cosa migliorare, consigli…">${esc(p.note)}</textarea></label>
-      ${beta() ? `<details class="more"><summary>Sposta in un altro livello o categoria</summary>${levelSeg(p.level)}
-        <label>Categoria<select name="cat">${CATEGORIES.map((c) => `<option ${c === p.cat ? "selected" : ""}>${c}</option>`).join("")}</select></label></details>` : ""}
+      <details class="more"><summary>Sposta in un altro livello o categoria</summary>${levelSeg(p.level)}
+        <label>Categoria<select name="cat">${CATEGORIES.map((c) => `<option ${c === p.cat ? "selected" : ""}>${c}</option>`).join("")}</select></label></details>
       ${sheetBtns("Salva")}
       ${delBtn("Elimina elemento")}`,
     onSubmit: async (fd, sub) => {
@@ -1970,7 +1927,7 @@ const ACTIONS = {
     } });
     // la data si vede solo quando l'elemento è completato (nascosta resta comunque salvata)
     const fe = $sheet.querySelector("form"), dd = fe.querySelector("#doneDate");
-    if (beta()) fe.addEventListener("change", (e) => { if (e.target.name === "status") dd.hidden = e.target.value !== "done"; });
+    fe.addEventListener("change", (e) => { if (e.target.name === "status") dd.hidden = e.target.value !== "done"; });
   },
 
   "c-add-prog"() { progPicker(); },
@@ -2032,7 +1989,6 @@ const ACTIONS = {
     const b = $root.querySelector(`[data-act="c-gf"][data-id="${id}"]`);
     if (b) restoreFocus(b);
   },
-  "c-open-group"(el) { S.gf = el.dataset.id; S.q = ""; go("#/coach/alunni"); },
   "c-new-appt"() { apptSheet({ date: S.page === "c-cal" && S.calView === "mese" ? S.calD : addDays(1) }); },
   // sticker: scegli, (cambia il messaggio), manda
   "c-stk"(el) { stickerSheet(el.dataset.code ? { code: el.dataset.code } : el.dataset.group ? { group: el.dataset.group } : { code: curCode() }); },
@@ -2184,7 +2140,7 @@ async function importBackup(e) {
 // cosa si manda dall'Invito (nuova versione): link e codice, oppure solo il codice (niente link: a volte il link
 // si apre nel browser di WhatsApp e non nell'app installata, mentre il codice si scrive ovunque)
 const INV_WHY = { code: "Arriva solo il codice: l'alunno apre l'app (anche dall'icona sulla Home) e lo scrive nella prima schermata.", link: "Il link apre subito la scheda. Se non si apre, basta scrivere il codice nella prima schermata." };
-const invWhat = () => (beta() && S.invWhat === "code" ? "code" : "link");
+const invWhat = () => (S.invWhat === "code" ? "code" : "link");
 function inviteMsg(s) {
   if (invWhat() === "code") return `Ciao ${s.name}! Questo è il tuo codice per la scheda di pattinaggio:\n\n${fmtCode(s.code)}\n\n` +
     `Apri l'app e scrivilo nella prima schermata.`;
@@ -2368,7 +2324,7 @@ function trainingSheet(t) {
     if (date < today()) return bad("date", "Scegli un giorno da oggi in poi.");
     const item = { id: t ? t.id : newId(), date, time: fd.get("time") || "", group: validGroup(fd.get("group")),
       place: fd.get("place").trim(), note: fd.get("note").trim() };
-    if (beta() && !(await clashOk([item], item.id))) return false;
+    if (!(await clashOk([item], item.id))) return false;
     await saveMeta({ ...S.meta, trainings: pruneOld(t ? all.map((x) => (x.id === t.id ? item : x)) : [...all, item]) });
     ok(t ? "Allenamento aggiornato" : "Allenamento aggiunto");
   } });
@@ -2459,7 +2415,7 @@ async function reqWrite(code, id, val) {
 // orari per le lezioni private: uno o ripetuto ogni settimana; si può anche assegnare direttamente a un alunno
 function slotSheet(t) {
   if (t === undefined) return;
-  const B = beta() && t;
+  const B = t;
   // nuova versione: si può prenotare per qualunque alunno; in cima chi l'ha chiesto, da confermare con un tocco
   const privs = B ? S.students : S.students.filter((x) => x.priv || (t && x.code === t.who));
   const asks = B ? inbox().filter((x) => x.t.id === t.id) : [];
@@ -2560,8 +2516,8 @@ function progPicker() {
 
 // ---------------------------------------------------------- elementi del pattinaggio (nuova versione)
 // L'allenatrice cambia l'elenco proposto in "Aggiungi elementi". Salvato in meta.elements solo dalla prima modifica.
-const elements = () => (beta() && S.meta.elements ? S.meta.elements : defaultElements());
-const catNow = () => (beta() && S.meta.elements ? catalogFrom(S.meta.elements) : CATALOG);
+const elements = () => (S.meta.elements || defaultElements());
+const catNow = () => (S.meta.elements ? catalogFrom(S.meta.elements) : CATALOG);
 const lvSeg = (name, cur, legend = "Livello") => `<fieldset class="seg"><legend>${legend}</legend><div class="seg-opts">
   ${LEVELS.map(([k, l]) => `<label class="seg-opt lv"><input type="radio" name="${name}" value="${k}" ${k === cur ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>`;
 

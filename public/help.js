@@ -40,6 +40,7 @@ export const HELP = {
     ["view", "calendar", "Mese o Elenco", "«Mese» mostra il calendario, «Elenco» tutti gli appuntamenti in fila, giorno per giorno."],
     ["month", "calendar", "Calendario del mese", "Tocca un giorno per vedere cosa c'è. Le frecce cambiano mese. Oggi ha il bordo, il giorno scelto è scuro."],
     ["legend", "todo", "Simboli", "Quadrato: allenamento di gruppo. Cerchio pieno: lezione prenotata. Cerchio vuoto: orario libero. Puntino in alto: c'è una richiesta."],
+    ["freedays", "free", "Disponibilità per le private", "I prossimi giorni in cui hai messo orari liberi per le lezioni private, con quanti orari. Nel mese sono i giorni con il bordo tratteggiato. Tocca un giorno per vedere i suoi orari."],
     ["day", "clock", "Il giorno scelto", "Gli appuntamenti di quel giorno. Toccane uno per cambiarlo; su un orario con richieste puoi confermare chi preferisci."],
     ["fab", "plus", "Pulsante +", "Aggiunge un appuntamento nel giorno scelto: un allenamento oppure una o più lezioni private, anche ogni settimana."],
     NAV_C, SET_C, HELP_B,
@@ -216,9 +217,13 @@ export function endTour(focusBack = true) {
 // Kiss & Cry (solo modalità sviluppo): Home allenatrice e Oggi dell'alunno rifatte
 HELP["c-home-kc"] = [
   ["inbox", "user", "Da confermare", "Le richieste di lezione privata e le disdette degli alunni. Tocca Conferma o Rifiuta: l'alunno vede la risposta nella sua app."],
-  ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono gli appuntamenti alla loro ora: azzurro allenamento, verde lezione privata, tratteggiato orario libero. Tocca un giorno: se ha un appuntamento si apre, se ne ha di più li vedi sotto, se è vuoto ne aggiungi uno. Le frecce cambiano settimana, «Mese» apre il calendario."],
+  ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono gli appuntamenti alla loro ora: azzurro allenamento, verde lezione privata, tratteggiato orario libero. Tocca un giorno: se ha un appuntamento si apre, se ne ha di più li vedi sotto, se è vuoto ne aggiungi uno. Le frecce cambiano settimana, «Mese» apre il calendario. All'inizio è nascosta: si mostra da «Modifica la Home»."],
   ["feat", "calendar", "Prossimo appuntamento", "Il biglietto con il primo appuntamento in programma: ora, con chi e dove. Toccalo per cambiarlo o eliminarlo."],
   ["next", "clock", "Prossimi appuntamenti", "Gli appuntamenti successivi, divisi per giorno. «Tutti» apre il calendario."],
+  ["month", "calendar", "Calendario del mese", "Tocca un giorno per vedere sotto cosa c'è. Le frecce cambiano mese. Oggi ha il bordo, il giorno scelto è scuro, i giorni con orari liberi per le private hanno il bordo tratteggiato."],
+  ["legend", "todo", "Simboli", "Quadrato: allenamento. Cerchio pieno: lezione privata prenotata. Cerchio tratteggiato: orario libero. Puntino in alto: c'è una richiesta."],
+  ["freedays", "free", "Disponibilità per le private", "I prossimi giorni in cui hai messo orari liberi per le lezioni private, con quanti orari. Nel mese sono i giorni con il bordo tratteggiato. Tocca un giorno per vedere i suoi orari."],
+  ["day", "clock", "Il giorno scelto", "Gli appuntamenti del giorno toccato nel mese. Toccane uno per cambiarlo."],
   ["stats", "chart", "I numeri", "La media dei progressi degli alunni, quanti sono e quanti hanno usato la scheda negli ultimi 7 giorni. «Tutte le statistiche» apre la pagina con tutti i numeri."],
   ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
   ...HELP["c-home"].filter(([k]) => !["stats", "inbox", "feat", "next"].includes(k)),

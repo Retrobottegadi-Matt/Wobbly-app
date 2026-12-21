@@ -983,8 +983,9 @@ function coachItems() {
   return [...upcoming().map((t) => ({ t, k: "t", name: whoOf(t), act: off ? "" : "c-edit-tr",
       det: [nAlunni(t.group ? inGroup(t.group) : S.students.length), t.place].filter(Boolean).join(" · ") })),
     ...upSlots().map((t) => { const n = reqN(t);
-      return { t, k: t.who ? "l" : "f", name: t.who ? nameOf(t.who) : "Libero", act: off ? "" : "c-edit-slot",
-        det: t.who ? t.place || "" : n ? plural(n, "richiesta", "richieste") : "Nessuno l'ha ancora chiesto" }; })].sort(byWhen);
+      // orario libero: la pillola dice già «Libero», il titolo dice se qualcuno l'ha chiesto
+      return { t, k: t.who ? "l" : "f", name: t.who ? nameOf(t.who) : n ? plural(n, "richiesta", "richieste") : "Nessuno l'ha ancora chiesto",
+        act: off ? "" : "c-edit-slot", det: t.place || "" }; })].sort(byWhen);
 }
 function studentItems(s) {
   const t0 = today(), coachN = (s.coach || "").trim();
@@ -1010,7 +1011,7 @@ function dayCards(list) {
 function passCard(x, coach) {
   const t = x.t, end = t.time && t.dur ? addMin(t.time, t.dur) : "";
   const who = x.k === "t" ? `<span class="pass-av" aria-hidden="true">${icon("users")}</span><span class="pass-l">Gruppo<b>${esc(x.name)}</b></span>`
-    : x.k === "f" ? `<span class="pass-av free" aria-hidden="true">${icon("free")}</span><span class="pass-l">Orario<b>libero</b></span>`
+    : x.k === "f" ? `<span class="pass-av free" aria-hidden="true">${icon("free")}</span><span class="pass-l">Richieste<b>${reqN(t) || "nessuna"}</b></span>`
     : coach ? `<span class="pass-av" aria-hidden="true">${esc([...x.name][0] || "?").toUpperCase()}</span><span class="pass-l">con<b>${esc(x.name)}</b></span>`
     : S.student && S.student.coach ? `<span class="pass-av" aria-hidden="true">${esc([...S.student.coach][0]).toUpperCase()}</span><span class="pass-l">con<b>${esc(S.student.coach)}</b></span>`
     : `<span class="pass-av" aria-hidden="true">${icon("user")}</span><span class="pass-l">Lezione<b>privata</b></span>`;

@@ -1108,6 +1108,11 @@ details.more { display: block; padding: 0; min-height: 0; font-size: inherit; fo
 details.more > summary { font-size: var(--fs-small); }
 /* Annulla e Salva affiancati anche con testo grande (vanno uno sotto l'altro solo se proprio non ci stanno) */
 .sheet-btns .btn { flex: 1 1 6rem; }
+/* Annulla/Salva sempre visibili in fondo al pannello mentre scorre (iPhone SE 2: nei pannelli lunghi finivano sotto il bordo dello schermo).
+   Il pannello non ha margine sotto: lo spazio della barra di casa sta dentro la fascia, così sotto non si vede il contenuto che scorre. */
+.sheet-panel { padding-bottom: 0; }
+.sheet-panel .sheet-btns { position: sticky; bottom: 0; z-index: 2; background: var(--bg); margin: .25rem -1rem 0; padding: .6rem 1rem calc(env(safe-area-inset-bottom) + .75rem); box-shadow: 0 -1px 0 var(--line); }
+.sheet-panel > :last-child:not(.sheet-btns) { margin-bottom: calc(env(safe-area-inset-bottom) + 1rem); }
 /* scelte a pillola: testo un po' più compatto, così tre scelte stanno in una riga anche su iPhone SE con testo grande */
 .seg-opt { font-size: min(1rem, 4.6vw); padding-inline: .4rem; }
 .sheet-panel label.seg-opt { font-size: min(1rem, 4.6vw); }
@@ -1550,9 +1555,7 @@ div.pass { cursor: default; }
   padding: .5rem .75rem; margin-top: .2rem; border-radius: .75rem; background: var(--surface); }
 .kc .sheet-panel .btn.ghost { background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--ink); }
 /* Annulla/Salva fissi in fondo: il pannello non ha margine sotto (lì si vedeva il contenuto che scorre), lo spazio della barra di casa è nella fascia */
-.kc .sheet-panel { padding-bottom: 0; }
-.kc .sheet-panel .sheet-btns { position: sticky; bottom: 0; z-index: 2; background: var(--surface); margin: .25rem -1rem 0; padding: .6rem 1rem calc(env(safe-area-inset-bottom) + .75rem); box-shadow: 0 -1px 0 var(--line); }
-.kc .sheet-panel > :last-child:not(.sheet-btns) { margin-bottom: calc(env(safe-area-inset-bottom) + 1rem); }
+.kc .sheet-panel .sheet-btns { background: var(--surface); }
 .kc .sheet-panel .search input[type=search] { padding-left: 2.6rem; }
 .kc .sheet-btns + .btn.del { margin-top: 1rem; }
 .kc .sheet-panel p.muted.small { margin: .25rem 0 .5rem; }

@@ -42,14 +42,14 @@ flowchart TD
   app --> sched[sched.js<br>date e calendario]
   app --> help[help.js<br>aiuto e presentazione]
   app --> stickers[stickers.js]
-  app --> learn[learn.js<br>pagina Impara]
+  app -.-> learn[learn.js<br>pagina Impara, solo ?dev]
   app --> anim[anim.js<br>animazioni]
   app --> drag[drag.js<br>trascina]
   app --> a11y[a11y.js<br>accessibilità]
   app --> icons[icons.js]
-  app --> design[design.js<br>solo ?dev]
+  app -.-> design[design.js<br>solo ?dev]
 
-  backend --> samples[samples.js<br>alunni finti]
+  backend -.-> samples[samples.js<br>alunni finti, solo ?dev o demo]
   backend --> sched
   samples --> catalog
   samples --> sched

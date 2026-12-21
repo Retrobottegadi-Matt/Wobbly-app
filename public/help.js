@@ -82,7 +82,7 @@ export const HELP = {
     ["feat", "calendar", "Prossimo appuntamento", "Il tuo prossimo allenamento o lezione privata, con ora e luogo."],
     ["next", "clock", "Poi in calendario", "Gli appuntamenti successivi. Tocca una lezione privata per vederla o disdirla."],
     ["priv", "user", "Lezioni private", "«Chiedi una lezione» mostra gli orari liberi: scegline uno e aspetta la conferma. Puoi disdire fino a 24 ore prima."],
-    ["plan", "check", "La tua scheda", "Gli esercizi da fare durante il pattinaggio libero. Toccane uno per spuntarlo quando l'hai fatto."],
+    ["scheda", "check", "La tua scheda", "Gli esercizi da fare durante il pattinaggio libero. Toccane uno per spuntarlo quando l'hai fatto."],
     ["nav", "home", "Barra in basso", "La casetta è Oggi, il grafico sono i Progressi, la persona è il tuo Profilo. Tocca per cambiare pagina."],
     HELP_B,
   ],

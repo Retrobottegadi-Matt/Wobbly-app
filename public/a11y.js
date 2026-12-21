@@ -27,7 +27,6 @@ export function applyA11y(p = loadA11y()) {
 }
 // colore della barra del browser/sistema: segue il tema effettivo
 const dark = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
-export const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : !!(dark && dark.matches);
 function syncThemeColor() {
   const c = getComputedStyle(root).getPropertyValue("--bg").trim();
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {

@@ -1454,9 +1454,9 @@ function renderCoachStats() {
   ${sect("hDoing", "Elementi su cui stanno lavorando", doing.length ? hbars(doing.map(([k, v]) => [k, v, nAlunni(v)]), mx(doing)) : `<p class="muted">Nessun elemento in corso.</p>`)}
   ${sect("hIdle", "Da seguire", idle.length ? `<p class="muted small">Hanno una scheda ma non spuntano esercizi da più di 14 giorni.</p>${srows(idle)}`
     : `<p class="muted">Tutti hanno usato la scheda nelle ultime due settimane.</p>`, "", "card plainlist")}
-  ${sect("hPrivs", "Lezioni private", `<ul class="mini">
+  ${sect("hPrivs", "Lezioni private", `<div class="minis"><ul class="mini">
       <li><b data-count="${up.filter((t) => t.who).length}">${up.filter((t) => t.who).length}</b><span>prenotate</span></li>
-      <li><b data-count="${free}">${free}</b><span>orari liberi</span></li><li><b data-count="${asks}">${asks}</b><span>da confermare</span></li></ul>
+      <li><b data-count="${free}">${free}</b><span>orari liberi</span></li><li><b data-count="${asks}">${asks}</b><span>da confermare</span></li></ul></div>
     ${hbars(weeks, mx(weeks))}`)}
   ${gr.length ? sect("hGrp", "Alunni per gruppo", hbars(gr, mx(gr))) : ""}
   ${bnav("", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);

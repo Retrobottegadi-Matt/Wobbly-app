@@ -1578,6 +1578,8 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
       ${body}
     </form>`;
   $sheet.hidden = false;
+  // con un pannello aperto scorre solo il pannello: la pagina sotto resta ferma
+  document.documentElement.classList.add("lock");
   $root.setAttribute("aria-hidden", "true");
   $root.inert = true;
   const f = $sheet.querySelector("form");
@@ -1616,6 +1618,7 @@ function closeSheet() {
   if (wasOpen) ghost($sheet, (g) => Promise.all([move(g.querySelector(".sheet-panel"), { transform: ["none", "translateY(100%)"] }, { duration: 0.28 }),
     move(g.querySelector(".sheet-bg"), { opacity: [1, 0] }, { duration: 0.22, ease: "easeOut" })]), "sheet-ghost");
   $sheet.hidden = true; $sheet.innerHTML = "";
+  document.documentElement.classList.remove("lock");
   $root.removeAttribute("aria-hidden"); $root.inert = false;
   if (wasOpen) {
     // dopo un salvataggio la lista viene ridisegnata e il pulsante originale non esiste più:

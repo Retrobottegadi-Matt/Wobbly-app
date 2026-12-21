@@ -1,5 +1,4 @@
 // Livello dati: Firebase (reale) oppure localStorage (demo / sviluppo).
-import { sampleStudents, sampleMeta } from "./samples.js";
 import { schedFor, openFor, lessonsFor } from "./sched.js";
 const ALPH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // niente 0/O, 1/I/L
 export const CODE_LEN = 12;
@@ -21,8 +20,10 @@ export const fmtCode = (c) => (c.match(/.{1,4}/g) || []).join("-");
 export async function createBackend(cfg, { dev = false } = {}) {
   const k = cfg.firebase && cfg.firebase.apiKey;
   const demo = !k || k.startsWith("INSERISCI");
-  if (dev) return demoBackend("pg_dev_v1", true);
-  return demo ? demoBackend("pg_demo_v1", false) : firebaseBackend(cfg);
+  if (!dev && !demo) return firebaseBackend(cfg);
+  // alunni di esempio: samples.js si scarica solo in modalità sviluppo o demo
+  const { sampleStudents, sampleMeta } = await import("./samples.js");
+  return dev ? demoBackend("pg_dev_v1", true, sampleStudents, sampleMeta) : demoBackend("pg_demo_v1", false, sampleStudents, sampleMeta);
 }
 
 // ---------------------------------------------------------- Firebase
@@ -151,7 +152,7 @@ function applyPatch(o, patch) {
 }
 
 // ---------------------------------------------------------- Demo
-function demoBackend(KEY, dev) {
+function demoBackend(KEY, dev, sampleStudents, sampleMeta) {
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const load = () => {
     try { return JSON.parse(localStorage.getItem(KEY)) || { students: {} }; }

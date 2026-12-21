@@ -1,7 +1,6 @@
 import { CONFIG } from "./config.js";
 import { createBackend, normCode, fmtCode, newId, CODE_LEN } from "./backend.js";
 import { CATALOG, CATEGORIES, EXERCISE_IDEAS, LEVELS, LEVEL_LABEL, normItem, normLevel, itemKey, nameKey, defaultElements, catalogFrom } from "./catalog.js";
-import { renderDesign, applyDevVars } from "./design.js";
 import { icon } from "./icons.js";
 import { initDrag, isDragging } from "./drag.js";
 import { loadA11y, saveA11y, applyA11y, A11Y_OPTIONS, THEMES } from "./a11y.js";
@@ -10,7 +9,8 @@ import { localDate, addDays, parseDate, emptyMeta, normMeta, pastLog, sortTraini
 import { HELP, INTRO, startTour, endTour, tourOn, tourPlace, tourStep } from "./help.js";
 import { STICKERS, STICKER_LABEL, STICKER_MSG, sticker, isSticker, seenStickers, markSeen } from "./stickers.js";
 import { move, bounce, ghost, still } from "./anim.js";
-import { LESSONS, LEARN_GROUPS, lessonById, lessonFor } from "./learn.js";
+// design.js e learn.js servono solo in modalità sviluppo: si caricano in main(), così gli altri telefoni non li scaricano
+let renderDesign, applyDevVars, LESSONS = [], LEARN_GROUPS = [], lessonById, lessonFor;
 
 applyA11y(); // prima di tutto, così la prima schermata ha già testo e contrasto giusti
 
@@ -286,6 +286,10 @@ async function main() {
     const q = new URLSearchParams(location.search);
     if (q.has("dev")) localStorage.setItem(LS_DEV, "1");
     be = await createBackend(CONFIG, { dev: localStorage.getItem(LS_DEV) === "1" });
+    if (be.dev) {
+      const [d, l] = await Promise.all([import("./design.js"), import("./learn.js")]);
+      ({ renderDesign, applyDevVars } = d); ({ LESSONS, LEARN_GROUPS, lessonById, lessonFor } = l);
+    }
   } catch (e) {
     console.error(e);
     $root.innerHTML = `<div class="center"><p>Impossibile avviare l'app. Controlla la connessione e riprova.</p>

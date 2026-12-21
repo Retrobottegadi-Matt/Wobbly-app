@@ -31,6 +31,8 @@ const S = { coach: null, students: [], student: null, reorder: false, q: "", gf:
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const today = () => localDate();
+// ordine per data e ora di elementi { t: appuntamento }
+const byWhen = (a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || ""));
 const fmtLong = (d) => (d ? new Date(`${d}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "");
 function fmtWhen(ts) {
   if (!ts) return "";
@@ -183,6 +185,7 @@ const nameErr = (v, self = "") => (!(v || "").trim() ? "Scrivi un nome."
 const findStudent = (code) => S.students.find((s) => s.code === code);
 const inviteLink = (code) => `${location.origin}${location.pathname}?c=${code}`;
 const avatarColor = (name) => AV[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
+const avatar = (s, cls = "") => `<span class="av${cls}" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>`;
 const LS_DEV = "pg_dev";
 const demoBanner = () => {
   if (!be || !be.demo) return "";
@@ -477,7 +480,7 @@ function studentAgenda(s) {
   const t0 = today();
   return [...(s.sched || []).map((t) => ({ t, who: t.gname || "Tutti", act: "" })),
     ...(s.lessons || []).map((t) => ({ t, who: lessonWho(s, t), act: "s-lesson" }))]
-    .filter((x) => x.t.date >= t0).sort((a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || "")));
+    .filter((x) => x.t.date >= t0).sort(byWhen);
 }
 // nomi corti nello stile Kiss & Cry (richiesta di Matt): «Privata», «Libero»
 const LP = () => (kc() ? "Privata" : "Lezione privata"), OL = () => (kc() ? "Libero" : "Orario libero");
@@ -487,7 +490,7 @@ function myReqs(s) {
   return Object.entries(s.reqs || {}).filter(([, r]) => r && !r.cancel && r.st !== "ok")
     .map(([id, r]) => ({ id, r, t: (s.open || []).find((o) => o.id === id) || r.slot || null }))
     .filter((x) => x.t && x.t.date >= today())
-    .sort((a, b) => (a.t.date + a.t.time).localeCompare(b.t.date + b.t.time));
+    .sort(byWhen);
 }
 function privBox(s) {
   const reqs = myReqs(s), free = (s.open || []).filter((o) => !(s.reqs || {})[o.id]);
@@ -633,7 +636,7 @@ function renderStudent(view = "oggi") {
     <div class="card" aria-label="Elementi" data-help="list">${progressList(s.progress, "student")}</div>`}`;
   } else if (view === "profilo") {
     body = `${head("Profilo", "Dati e impostazioni", helpBtn())}
-    <div class="card profile" data-help="profile"><div class="prof-h"><span class="av lg" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
+    <div class="card profile" data-help="profile"><div class="prof-h">${avatar(s, " lg")}
       <div class="grow"><h2>${esc(s.name)}</h2><small>Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}${be.dev && s.coach ? ` · Allenatrice: ${esc(s.coach)}` : ""}</small></div></div>
       ${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
     ${sect("hSet", "Impostazioni", `<ul class="menu">
@@ -675,7 +678,7 @@ function learnPage(s) {
       ${LEARN_GROUPS.map(([g, t], k) => sect(`hL${g}`, t, `<ul class="rows">${LESSONS.filter((x) => x.group === g).map(row).join("")}</ul>`, "", "card plainlist")).join("")}</div>`;
   }
   const i = LESSONS.indexOf(l), prev = LESSONS[i - 1], next = LESSONS[i + 1], st = mine.get(itemKey({ name: l.name }));
-  const grp = (LEARN_GROUPS.find(([g]) => g === l.group) || [, ""])[1];
+  const grp = LEARN_GROUPS.find(([g]) => g === l.group)?.[1] || "";
   return `<div data-learn="${l.id}">${head(esc(l.name), grp, helpBtn(), `<a href="#/impara" class="icon" data-help="back" aria-label="Torna a Impara">${icon("back")}</a>`)}
     <div class="card" data-help="intro"><p class="learn-intro">${l.intro}</p>${st ? `<p class="lstat">${icon(st)} Nel tuo programma: ${STATUS[st].toLowerCase()}</p>` : ""}</div>
     ${l.visual ? sect("hLvis", l.parts ? "Com'è fatto" : "Sul ghiaccio, visto dall'alto", `${l.visual}
@@ -866,7 +869,7 @@ const upSlots = () => sortTrainings(S.meta.slots.filter((t) => t.date >= today()
 // Home: allenamenti e lezioni prenotate insieme
 const coachAgenda = () => [...upcoming().map((t) => ({ t, who: `Allenamento · ${whoOf(t)}`, act: "c-edit-tr" })),
   ...upSlots().filter((t) => t.who).map((t) => ({ t, who: `${LP()} · ${nameOf(t.who)}`, act: "c-edit-slot" }))]
-  .sort((a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || "")));
+  .sort(byWhen);
 // richieste e disdette degli alunni, da confermare con un tocco
 function inbox() {
   const out = [];
@@ -876,11 +879,11 @@ function inbox() {
     if (r.cancel && t.who === s.code) out.push({ kind: "cancel", s, t, at: r.cancel });
     else if (!r.cancel && !r.st && !t.who) out.push({ kind: "req", s, t, at: r.at || 0 });
   }
-  return out.sort((a, b) => (a.t.date + a.t.time).localeCompare(b.t.date + b.t.time) || a.at - b.at);
+  return out.sort((a, b) => byWhen(a, b) || a.at - b.at);
 }
 const whoOf = (t) => (t.group ? groupName(S.meta, t.group) || "Gruppo eliminato" : "Tutti");
 const inGroup = (id) => S.students.filter((s) => (s.group || "") === id).length;
-const nAlunni = (n) => (n === 1 ? "1 alunno" : `${n} alunni`);
+const nAlunni = (n) => plural(n, "alunno", "alunni");
 
 // riga di un allenamento; con act diventa un pulsante che apre la modifica
 function trRow(t, who, act) {
@@ -924,14 +927,16 @@ function inboxRow({ kind, s, t }) {
 }
 
 // ---------------------------------------------------------- Home (dashboard)
+// numeri riassuntivi (Home e Statistiche): alunni, media dei progressi, attivi con la scheda negli ultimi 7 giorni
+function numbers() {
+  const list = S.students, n = list.length, since = Date.now() - 7 * 864e5;
+  return { n, avg: n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0,
+    active: list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length };
+}
 function renderCoachHome() {
   if (kc()) return renderCoachHomeKC();
-  const list = S.students, n = list.length;
-  const avg = n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0;
-  const since = Date.now() - 7 * 86400000;
-  const active = list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length;
+  const { n, avg, active } = numbers();
   const up = coachAgenda(), first = up[0], next = up.slice(1, 4), box = S.metaErr ? [] : inbox();
-  const g = S.meta.groups, none = inGroup("");
   S.page = "c-home";
   paint(`${demoBanner()}
   ${coachTop(be.dev && S.meta.coach ? `Ciao, ${esc(S.meta.coach)}` : "Oggi", longToday())}
@@ -964,7 +969,6 @@ const KIND = { t: ["Allenamento", "users", "Allenamento"], l: ["Lezione privata"
 const kpill = (k) => `<span class="kpill k-${k}">${icon(KIND[k][1])}<span aria-hidden="true">${KIND[k][2]}</span><span class="sr">${KIND[k][0]}</span></span>`;
 const minsOf = (hm) => { const [h, m] = String(hm || "0:0").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const durOf = (t) => t.dur || 60; // allenamenti: 60 minuti finché non hanno una durata
-const byWhen = (a, b) => (a.t.date + (a.t.time || "")).localeCompare(b.t.date + (b.t.time || ""));
 // "Oggi", "Domani" o il giorno della settimana
 const dayWord = (d) => (d === today() ? "Oggi" : d === addDays(1) ? "Domani" : cap(parseDate(d).toLocaleDateString("it-IT", { weekday: "long" })));
 const dayRest = (d) => (d === today() || d === addDays(1) ? parseDate(d).toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })
@@ -1119,10 +1123,7 @@ function homeEditor(r) {
 }
 function renderCoachHomeKC() {
   if (isDragging()) { S.pendingRender = () => renderCoachHome(); return; }
-  const list = S.students, n = list.length;
-  const avg = n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0;
-  const since = Date.now() - 7 * 86400000;
-  const active = list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length;
+  const { n, avg, active } = numbers();
   const items = coachItems(), first = items[0], next = items.slice(1, 4), box = S.metaErr ? [] : inbox();
   S.page = "c-home";
   calInit();
@@ -1222,7 +1223,7 @@ function gfChips() {
 // nuova versione: righe semplici (nome, livello, %), divise per gruppo; i gruppi si gestiscono qui
 const sub = (s) => [LEVEL_LABEL[lvlOf(s) || "base"], s.priv ? "Lezioni private" : ""].filter(Boolean).join(" · ");
 const srow = (s) => `<li><a href="#/coach/${s.code}" class="srow">
-  <span class="av" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
+  ${avatar(s)}
   <span class="txt"><b>${esc(s.name)}</b><small>${sub(s)}</small></span>
   <span class="pill" aria-label="progressi ${pct(s)}%">${pct(s)}%</span>${icon("chevron", "chev")}</a></li>`;
 const srows = (list) => `<ul class="rows">${list.map(srow).join("")}</ul>`;
@@ -1253,7 +1254,7 @@ function announceCount() {
     const el = document.getElementById("stuCount");
     if (!el) return;
     const n = shownStudents().length;
-    el.textContent = !S.q && !S.gf ? "" : n === 0 ? "Nessun alunno trovato" : n === 1 ? "1 alunno trovato" : `${n} alunni trovati`;
+    el.textContent = !S.q && !S.gf ? "" : n === 0 ? "Nessun alunno trovato" : plural(n, "alunno trovato", "alunni trovati");
   }, 400); // aspetta una pausa nella digitazione, così VoiceOver non legge ogni tasto
 }
 // aggiorna solo filtri e righe: il campo di ricerca non perde testo e focus
@@ -1359,7 +1360,7 @@ function freeDays() {
   return `<div class="kfree" data-help="freedays"><p class="kfree-h">${icon("free")}Disponibilità per le private</p>
     <ul>${days.map((d) => { const dt = parseDate(d), on = d === S.calD;
       return `<li><button type="button" class="kfree-d${on ? " on" : ""}" data-act="c-free-day" data-id="${d}" aria-pressed="${on}"
-        aria-label="${fmtDay(d, true)}: ${plural(by[d], "orario libero", "orari liberi")}"><b>${dt.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")} ${dt.getDate()}</b><small>${by[d] === 1 ? "1 orario" : `${by[d]} orari`}</small></button></li>`; }).join("")}</ul></div>`;
+        aria-label="${fmtDay(d, true)}: ${plural(by[d], "orario libero", "orari liberi")}"><b>${dt.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")} ${dt.getDate()}</b><small>${plural(by[d], "orario", "orari")}</small></button></li>`; }).join("")}</ul></div>`;
 }
 // il giorno scelto nel mese: righe degli appuntamenti
 function kcDay(mini) {
@@ -1417,8 +1418,7 @@ function renderCoachStats() {
   const st = S.students, n = st.length, d30 = addDays(-30), now = Date.now();
   const items = st.flatMap((s) => (s.progress || []).map(normItem));
   const done30 = items.filter((i) => i.status === "done" && i.date >= d30).length;
-  const avg = n ? Math.round(st.reduce((a, s) => a + pct(s), 0) / n) : 0;
-  const active7 = st.filter((s) => (s.checksAt || 0) >= now - 7 * 864e5 && checksDone(s) > 0).length;
+  const { avg, active: active7 } = numbers();
   const tile = (ic, label, v, unit = "", sub = "") => `<li class="stat"><span>${icon(ic)}${label}</span><b><span data-count="${v}">${v}</span>${unit}${sub ? `<small> ${sub}</small>` : ""}</b></li>`;
   // per livello: media dei progressi
   const lv = LEVELS.map(([k, l]) => { const g = st.filter((s) => (lvlOf(s) || "base") === k);
@@ -1447,7 +1447,7 @@ function renderCoachStats() {
     ${tile("done", "Completati in 30 giorni", done30)}${tile("clock", "Attivi in 7 giorni", active7, "", `su ${n}`)}</ul></section>
   ${sect("hLiv", "Progressi per livello", lv.length ? hbars(lv, 100, "%") : `<p class="muted">Ancora nessun alunno.</p>`)}
   ${sect("hTop", "Più elementi completati in 30 giorni", top.length ? hbars(top, mx(top)) : empty("chart", "Ancora niente questo mese", "Quando segni un elemento come completato, qui vedi chi è andato più avanti."))}
-  ${sect("hDoing", "Elementi su cui stanno lavorando", doing.length ? hbars(doing.map(([k, v]) => [k, v, v === 1 ? "1 alunno" : `${v} alunni`]), mx(doing)) : `<p class="muted">Nessun elemento in corso.</p>`)}
+  ${sect("hDoing", "Elementi su cui stanno lavorando", doing.length ? hbars(doing.map(([k, v]) => [k, v, nAlunni(v)]), mx(doing)) : `<p class="muted">Nessun elemento in corso.</p>`)}
   ${sect("hIdle", "Da seguire", idle.length ? `<p class="muted small">Hanno una scheda ma non spuntano esercizi da più di 14 giorni.</p>${srows(idle)}`
     : `<p class="muted">Tutti hanno usato la scheda nelle ultime due settimane.</p>`, "", "card plainlist")}
   ${sect("hPrivs", "Lezioni private", `<ul class="mini">
@@ -1479,7 +1479,7 @@ function renderCoachStudent(code, tab) {
     const next = [...schedFor(S.meta, s).map((t) => [t, t.gname || "Tutti"])]
       .sort((a, b) => (a[0].date + a[0].time).localeCompare(b[0].date + b[0].time)).slice(0, 3);
     body = `<section class="card profile" aria-labelledby="hTab" data-help="profile">
-      <div class="prof-h"><span class="av lg" style="background:var(${avatarColor(s.name)})" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span>
+      <div class="prof-h">${avatar(s, " lg")}
         <div class="grow"><h2 id="hTab">${esc(s.name)}</h2>
         <small>${LEVEL_LABEL[lvlOf(s) || "base"]} · ${gn ? esc(gn) : "Nessun gruppo"}${s.priv ? " · Lezioni private" : ""}</small></div></div>
       ${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : `<p class="muted">Nessuna descrizione.</p>`}
@@ -2130,7 +2130,7 @@ async function importBackup(e) {
     }
     if (useMeta) await syncSched(meta); // alunni già presenti che erano nei gruppi del backup
     closeSheet();
-    ok(toAdd.length === 1 ? "1 alunno ripristinato" : `${toAdd.length} alunni ripristinati`);
+    ok(plural(toAdd.length, "alunno ripristinato", "alunni ripristinati"));
   } catch (err) {
     console.error(err);
     oops("File di backup non valido");
@@ -2200,9 +2200,10 @@ async function saveMeta(meta, extra) {
   S.meta = meta;
   return syncSched(meta, extra, true);
 }
-// gli allenamenti passati da più di 60 giorni si tolgono, così il documento resta piccolo
-// (nuova versione: appena il giorno è passato)
+// gli appuntamenti dei giorni passati si tolgono, così il documento resta piccolo
 const pruneOld = (list) => list.filter((t) => t.date >= today());
+// data di un pannello: c'è ed è da oggi in poi (un giorno passato verrebbe tolto subito da pruneOld, sparendo senza avviso)
+const dateOk = (d) => (!parseDate(d) ? bad("date", "Scegli la data.") : d < today() ? bad("date", "Scegli un giorno da oggi in poi.") : true);
 
 // sovrapposizioni: un allenamento conta un'ora; senza ora non si controlla
 function clashes(list, skip = "") {
@@ -2254,8 +2255,7 @@ function apptSheet({ date = addDays(1), kind = "tr", who = "" } = {}) {
     ${sheetBtns("Salva")}`,
   onSubmit: async (fd) => {
     const k = fd.get("kind"), date = fd.get("date");
-    if (!parseDate(date)) return bad("date", "Scegli la data.");
-    if (date < today()) return bad("date", "Scegli un giorno da oggi in poi.");
+    if (!dateOk(date)) return false;
     const time = fd.get("time") || "", place = fd.get("place").trim(), note = fd.get("note").trim();
     if (k !== "les") {
       if (!(await clashOk([{ date, time }]))) return false;
@@ -2319,9 +2319,7 @@ function trainingSheet(t) {
       return gone("Allenamento eliminato");
     }
     const date = fd.get("date");
-    if (!parseDate(date)) return bad("date", "Scegli la data.");
-    // un giorno passato verrebbe tolto subito da pruneOld: l'allenamento sparirebbe senza avviso
-    if (date < today()) return bad("date", "Scegli un giorno da oggi in poi.");
+    if (!dateOk(date)) return false;
     const item = { id: t ? t.id : newId(), date, time: fd.get("time") || "", group: validGroup(fd.get("group")),
       place: fd.get("place").trim(), note: fd.get("note").trim() };
     if (!(await clashOk([item], item.id))) return false;
@@ -2442,8 +2440,7 @@ function slotSheet(t) {
       return gone("Orario eliminato");
     }
     const date = fd.get("date"), d0 = parseDate(date);
-    if (!d0) return bad("date", "Scegli la data.");
-    if (date < today()) return bad("date", "Scegli un giorno da oggi in poi."); // verrebbe tolto subito da pruneOld
+    if (!dateOk(date)) return false;
     const base = { time: fd.get("time") || "", dur: Number(fd.get("dur")) || 30, place: fd.get("place").trim(), note: fd.get("note").trim(),
       who: S.students.some((x) => x.code === fd.get("who")) ? fd.get("who") : "" };
     if (t) {
@@ -2547,7 +2544,7 @@ function elementSheet(x) {
     <label>Nome<input name="name" required maxlength="60" value="${esc(x && x.name)}" placeholder="Es. Tre indietro esterno" autocomplete="off"></label>
     ${lvSeg("level", L)}
     <label>Categoria<select name="cat">${CATEGORIES.map((c) => `<option ${c === (x ? x.cat : "Altro") ? "selected" : ""}>${c}</option>`).join("")}</select></label>
-    ${x && users(x.name).length ? `<p class="muted small">Ce l'hanno nei progressi ${users(x.name).length === 1 ? "1 alunno" : `${users(x.name).length} alunni`}: se cambi il nome, cambia anche da loro.</p>` : ""}
+    ${x && users(x.name).length ? `<p class="muted small">Ce l'hanno nei progressi ${nAlunni(users(x.name).length)}: se cambi il nome, cambia anche da loro.</p>` : ""}
     <div class="sheet-btns"><button type="button" class="btn ghost" data-act="c-cat-back">Indietro</button><button class="btn" type="submit">${x ? "Salva" : "Aggiungi"}</button></div>
     ${x ? delBtn("Togli dall'elenco") : ""}`,
   onSubmit: async (fd, sub) => {
@@ -2569,7 +2566,7 @@ function elementSheet(x) {
     S.catLv = item.level;
     await saveMeta({ ...S.meta, elements: x ? list.map((e) => (e.id === x.id ? item : e)) : [...list, item] }, extra);
     const n = Object.keys(extra).length;
-    ok(x ? (n ? `Elemento salvato, anche in ${n === 1 ? "1 alunno" : `${n} alunni`}` : "Elemento salvato") : `${name} aggiunto all'elenco`);
+    ok(x ? (n ? `Elemento salvato, anche in ${nAlunni(n)}` : "Elemento salvato") : `${name} aggiunto all'elenco`);
     catSheet(); return false;
   } });
 }

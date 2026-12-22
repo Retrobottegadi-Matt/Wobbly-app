@@ -60,7 +60,7 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
   - scheda completata = festa a tutto schermo; pannelli con titolo e colori nuovi;
   - «Modifica la Home»: ognuno sceglie ordine e sezioni visibili (salvato sul telefono).
   - Tutte le pagine in dev nel nuovo stile (Calendario, Statistiche, Progressi, dettaglio alunno, Invito, pannelli) e pagina `#/design` con il codice colori.
-  - Da fare: conferma di Matt sul telefono, poi passaggio a tutti (togliere la condizione `be.dev` da `kc()` e dalla classe `.kc`).
+  - ✅ Passato a tutti il 22/12 (v67), insieme a nome dell'allenatrice e storico. Impara resta in sviluppo.
 
 ### Fase 2 – Kit grafico
 - Tavolozza colori per Adobe e Affinity (`.ase`) e per Procreate (`.swatches`).
@@ -92,8 +92,8 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
 - **Tutte le novità per ora solo in modalità sviluppo.**
 
 ## Stato
-- ✅ Fase 0, solo `?dev` (v51):
+- ✅ Fase 0 (v51 in sviluppo, per tutti dalla v67):
   - nome dell'allenatrice: Impostazioni → «Il tuo nome»; Home «Ciao, Martina»; l'alunno lo vede nel Profilo e al posto di «la tua allenatrice»;
   - storico: allenamenti e lezioni prenotate passati salvati in `meta.hist` prima della cancellazione.
-- ⚠️ Lo storico in modalità sviluppo usa dati finti: i dati veri inizieranno a contare solo quando lo storico passerà all'app per tutti. Conviene farlo presto (è invisibile agli utenti), quando Matt lo conferma.
+- Lo storico conta i dati veri da quando la v67 è online.
 - Gli allenamenti non hanno ancora una durata: valgono 60 minuti. Nella Fase 5 si aggiunge il campo «Durata» anche agli allenamenti.

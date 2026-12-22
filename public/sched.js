@@ -23,7 +23,7 @@ export function normMeta(m) {
     slots: Array.isArray(m && m.slots) ? m.slots.filter((t) => t && t.id && t.date) : [],
     // elementi del pattinaggio cambiati dall'allenatrice (se mancano vale il catalogo di catalog.js)
     ...(Array.isArray(m && m.elements) ? { elements: m.elements.filter((e) => e && e.id && e.name && e.level && e.cat) } : {}),
-    // nome dell'allenatrice e storico di allenamenti e lezioni passati (per le statistiche; per ora solo in modalità sviluppo)
+    // nome dell'allenatrice e storico di allenamenti e lezioni passati (per le statistiche)
     ...(m && typeof m.coach === "string" ? { coach: m.coach } : {}),
     ...(Array.isArray(m && m.hist) ? { hist: m.hist.filter((h) => h && h.id && h.d && (h.k === "t" || h.k === "l")) } : {}),
   };

@@ -238,16 +238,6 @@ function navGlide() {
   if (lastPill && lastPill.nav === r.nav && lastPill.x !== r.x) move(pill, { transform: [`translateX(${lastPill.x - r.x}px)`, "none"] }, { duration: 0.34 });
   lastPill = r;
 }
-// festa sul ghiaccio: un pattino attraversa lo schermo lasciando la scia, con fiocchi di neve (solo decorazione)
-function celebrate() {
-  if (still()) return;
-  const box = document.createElement("div");
-  box.className = "cele"; box.setAttribute("aria-hidden", "true");
-  box.innerHTML = `<span class="cele-trail"></span><span class="cele-boot">${icon("skate")}</span>${Array.from({ length: 12 }, (_, k) => `<i style="--k:${k};--x:${(k * 53 + 7) % 100}%"></i>`).join("")}`;
-  document.body.appendChild(box);
-  setTimeout(() => box.remove(), 2200);
-}
-
 // senza connessione (nuova versione): una striscia lo dice finché non torna
 function netBanner() {
   let b = document.getElementById("offline");
@@ -301,7 +291,6 @@ async function main() {
   if (c || new URLSearchParams(location.search).has("dev")) {
     history.replaceState(null, "", location.pathname + location.hash);
   }
-  document.documentElement.classList.toggle("kc", !!be.dev); // stile Kiss & Cry: per ora solo in modalità sviluppo
   if (be.dev) applyDevVars();
   window.addEventListener("ds-toast", (e) => toast(e.detail));
   window.addEventListener("ds-sheet", () => openSheet({ title: "Esempio di pannello", focus: "input",
@@ -467,11 +456,11 @@ const tabbar = (items, on, action = "", badges = {}) => `<div class="dock"><nav 
 // pulsante "?" (nuova versione): spiega la pagina
 const helpBtn = () => `<button class="icon" data-act="help" data-help="help" aria-label="Aiuto: come funziona questa pagina">${icon("help")}</button>`;
 const STUDENT_TABS = [["#/", "home", "Oggi", "oggi"], ["#/progressi", "chart", "Progressi", "progressi"], ["#/profilo", "user", "Profilo", "profilo"]];
-// nome dell'allenatrice nei testi dell'alunno (modalità sviluppo, copiato da meta nel documento dell'alunno);
+// nome dell'allenatrice nei testi dell'alunno (copiato da meta nel documento dell'alunno);
 // senza nome restano le frasi di sempre. html = false per gli avvisi (che usano textContent)
 const CREF = { la: "la tua allenatrice", La: "La tua allenatrice", da: "Dalla tua allenatrice", a: "alla tua allenatrice" };
 function cref(form, html = true) {
-  const n = (be.dev && S.student && S.student.coach) || "";
+  const n = (S.student && S.student.coach) || "";
   if (!n) return CREF[form];
   const x = html ? esc(n) : n;
   return form === "da" ? `Da ${x}` : form === "a" ? `a ${x}` : x;
@@ -479,16 +468,9 @@ function cref(form, html = true) {
 // in modalità sviluppo c'è anche Impara (tra Progressi e Profilo)
 const studentTabs = () => (be.dev ? [...STUDENT_TABS.slice(0, 2), ["#/impara", "book", "Impara", "impara"], STUDENT_TABS[2]] : STUDENT_TABS);
 
-// allenamenti del gruppo + lezioni private prenotate, in ordine di data (le lezioni si aprono per vederle o disdirle)
-function studentAgenda(s) {
-  const t0 = today();
-  return [...(s.sched || []).map((t) => ({ t, who: t.gname || "Tutti", act: "" })),
-    ...(s.lessons || []).map((t) => ({ t, who: lessonWho(s, t), act: "s-lesson" }))]
-    .filter((x) => x.t.date >= t0).sort(byWhen);
-}
-// nomi corti nello stile Kiss & Cry (richiesta di Matt): «Privata», «Libero»
-const LP = () => (kc() ? "Privata" : "Lezione privata"), OL = () => (kc() ? "Libero" : "Orario libero");
-const lessonWho = (s, t) => (s.reqs && s.reqs[t.id] && s.reqs[t.id].cancel ? `${LP()} · disdetta inviata` : LP());
+// nomi corti (richiesta di Matt)
+const LP = "Privata", OL = "Libero";
+const lessonWho = (s, t) => (s.reqs && s.reqs[t.id] && s.reqs[t.id].cancel ? `${LP} · disdetta inviata` : LP);
 // richieste dell'alunno ancora da mostrare: in attesa o non confermate (con i dati dell'orario, presi da open o da quanto salvato)
 function myReqs(s) {
   return Object.entries(s.reqs || {}).filter(([, r]) => r && !r.cancel && r.st !== "ok")
@@ -508,15 +490,6 @@ function privBox(s) {
       : rows || booked.length ? "" : empty("calendar", "Nessun orario libero", `Quando ${cref("la")} pubblica degli orari, li trovi qui.`)}`;
 }
 
-// nuova versione: la settimana in una riga (come un'agenda), con un segno nei giorni con un appuntamento
-function weekStrip(list) {
-  const days = Array.from({ length: 7 }, (_, k) => addDays(k));
-  return `<ol class="week" data-help="week" aria-label="I prossimi 7 giorni">${days.map((d, k) => {
-    const n = list.filter((x) => x.t.date === d).length, dt = parseDate(d);
-    return `<li class="${k === 0 ? "today" : ""}${n ? " has" : ""}" aria-label="${fmtDay(d, true)}: ${n ? plural(n, "appuntamento", "appuntamenti") : "niente"}">
-      <span aria-hidden="true">${dt.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</span><b aria-hidden="true">${dt.getDate()}</b>
-      <i aria-hidden="true">${n ? icon("skate") : ""}</i></li>`; }).join("")}</ol>`;
-}
 const myStickers = (s) => (s.stickers || []).filter((x) => x && isSticker(x.k)).sort((a, b) => b.at - a.at);
 const stickerWall = (list, act) => `<ul class="stk-wall">${list.map((x, i) => `<li style="--i:${i}"><button class="stk-b" data-act="${act}" data-id="${x.id}"
   aria-label="${esc(STICKER_LABEL[x.k])}: ${esc(x.msg || "")}, ${fmtWhen(x.at)}">${sticker(x.k)}</button></li>`).join("")}</ul>`;
@@ -641,29 +614,14 @@ function renderStudent(view = "oggi") {
   } else if (view === "profilo") {
     body = `${head("Profilo", "Dati e impostazioni", helpBtn())}
     <div class="card profile" data-help="profile"><div class="prof-h">${avatar(s, " lg")}
-      <div class="grow"><h2>${esc(s.name)}</h2><small>Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}${be.dev && s.coach ? ` · Allenatrice: ${esc(s.coach)}` : ""}</small></div></div>
+      <div class="grow"><h2>${esc(s.name)}</h2><small>Livello ${LEVEL_LABEL[lvlOf(s) || "base"].toLowerCase()}${s.coach ? ` · Allenatrice: ${esc(s.coach)}` : ""}</small></div></div>
       ${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
     ${sect("hSet", "Impostazioni", `<ul class="menu">
       <li><button type="button" class="mi" data-act="a11y">${icon("a11y")}<span>Accessibilità</span>${icon("chevron", "chev")}</button></li>
       <li><button type="button" class="mi" data-act="intro" data-help="intro">${icon("help")}<span>Rivedi la presentazione</span>${icon("chevron", "chev")}</button></li>
       <li><button type="button" class="mi danger-row" data-act="s-logout" aria-describedby="logoutHelp">${icon("logout")}<span>Scollega questo telefono</span></button>
         <small class="mi-help" id="logoutHelp">Per rientrare ti servirà di nuovo il codice dell'invito.</small></li></ul>`, "", "plain")}`;
-  } else if (kc()) body = studentTodayKC(s);
-  else {
-    const plan = s.plan || [], done = checksDone(s);
-    const up = studentAgenda(s), first = up[0], next = up.slice(1, 3);
-    body = `${head(`Ciao, ${esc(s.name)}`, longToday(), helpBtn())}
-    ${weekStrip(up)}
-    ${first ? feature(first.t, first.who, first.act, first.act ? "La tua prossima lezione" : "Il tuo prossimo allenamento") : ""}
-    ${next.length ? sect("hNext", "Poi in calendario",
-      `<ul class="trs">${next.map((x) => trRow(x.t, x.who, x.act)).join("")}</ul>`) : ""}
-    ${s.priv ? sect("hPriv", "Lezioni private", privBox(s)) : ""}
-    ${sect("hScheda", "La tua scheda", plan.length
-      ? `<ul class="checks">${plan.map((x) => checkRow(x, s.checks && s.checks[x.id], "student")).join("")}</ul>
-        ${done ? `<button class="btn ghost wide" data-act="s-reset">${icon("refresh")} Ricomincia la scheda</button>` : ""}`
-      : empty("skate", "Scheda in arrivo", `${cref("La")} non l'ha ancora preparata.`),
-      plan.length ? `<span class="pill" aria-label="${done} su ${plan.length} fatti">${done} di ${plan.length}</span>` : "")}`;
-  }
+  } else body = studentToday(s);
   paint(`${demoBanner()}${body}${tabbar(studentTabs(), view)}`);
   if (!maybeIntro("s")) stickerCheck();
 }
@@ -870,10 +828,6 @@ const metaWarn = () => S.metaErr ? `<div class="card warn" role="note"><b>Gruppi
 const upcoming = () => sortTrainings(S.meta.trainings.filter((t) => t.date >= today()));
 const nameOf = (code) => (S.students.find((x) => x.code === code) || {}).name || "Alunno eliminato";
 const upSlots = () => sortTrainings(S.meta.slots.filter((t) => t.date >= today()));
-// Home: allenamenti e lezioni prenotate insieme
-const coachAgenda = () => [...upcoming().map((t) => ({ t, who: `Allenamento · ${whoOf(t)}`, act: "c-edit-tr" })),
-  ...upSlots().filter((t) => t.who).map((t) => ({ t, who: `${LP()} · ${nameOf(t.who)}`, act: "c-edit-slot" }))]
-  .sort(byWhen);
 // richieste e disdette degli alunni, da confermare con un tocco
 function inbox() {
   const out = [];
@@ -909,17 +863,6 @@ function screenInfo() {
   return `${screen.width}×${screen.height} · pagina ${innerHeight} · alto ${top} · documento ${document.documentElement.scrollHeight} · min ${getComputedStyle(document.documentElement).minHeight} · Home ${sa}`;
 }
 
-// carta in evidenza (blu con il "sole"): il prossimo allenamento in cima alla schermata Oggi
-function feature(t, who, act, label) {
-  const inner = `<span class="sun" aria-hidden="true">${icon(t.dur ? "user" : "skate")}</span>
-    <span class="feat-k">${label}</span>
-    <b class="feat-t">${fmtDay(t.date)}</b>
-    <span class="feat-s">${[t.time, who, t.place].filter(Boolean).map(esc).join(" · ")}</span>
-    ${t.note ? `<span class="feat-s note">${esc(t.note)}</span>` : ""}`;
-  return act ? `<button class="feat" data-act="${act}" data-id="${t.id}" data-help="feat">${inner}<span class="sr">Tocca per modificare</span><span class="feat-go" aria-hidden="true">${icon("arrow")}</span></button>`
-    : `<div class="feat" role="group" aria-label="${label}" data-help="feat">${inner}</div>`;
-}
-
 function inboxRow({ kind, s, t }) {
   const when = `${fmtDay(t.date)}${t.time ? ` · ${esc(t.time)}` : ""}`;
   return `<li><div class="tr"><span class="date" aria-hidden="true"><b>${dayNum(t.date)}</b><small>${monShort(t.date)}</small></span>
@@ -937,37 +880,13 @@ function numbers() {
   return { n, avg: n ? Math.round(list.reduce((a, s) => a + pct(s), 0) / n) : 0,
     active: list.filter((s) => (s.checksAt || 0) >= since && checksDone(s) > 0).length };
 }
-function renderCoachHome() {
-  if (kc()) return renderCoachHomeKC();
-  const { n, avg, active } = numbers();
-  const up = coachAgenda(), first = up[0], next = up.slice(1, 4), box = S.metaErr ? [] : inbox();
-  S.page = "c-home";
-  paint(`${demoBanner()}
-  ${coachTop(be.dev && S.meta.coach ? `Ciao, ${esc(S.meta.coach)}` : "Oggi", longToday())}
-  ${metaWarn()}
-  <section class="statbox" aria-labelledby="hNum" data-help="stats"><h2 class="sr" id="hNum">In sintesi</h2>
-    <ul class="stats">
-      <li class="stat"><span>${icon("users")}Alunni</span><b><span data-count="${n}">${n}</span></b></li>
-      <li class="stat"><span>${icon("chart")}Media progressi</span><b>${n ? `<span data-count="${avg}">${avg}</span>%` : "–"}</b></li>
-      <li class="stat"><span>${icon("clock")}Attivi in 7 giorni</span><b><span data-count="${active}">${active}</span><small> su ${n}</small></b></li>
-    </ul><a class="btn ghost wide" href="#/coach/statistiche">${icon("chart")} Tutte le statistiche</a></section>
-  ${box.length ? sect("hInbox", "Da confermare", `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>`) : ""}
-  ${first ? feature(first.t, first.who, S.metaErr ? "" : first.act, first.act === "c-edit-slot" ? "Prossima lezione privata" : "Prossimo allenamento") : ""}
-  ${first && !next.length ? "" : sect("hNext", first ? "Poi in calendario" : "Prossimi allenamenti",
-    next.length ? `<ul class="trs">${next.map((x) => trRow(x.t, x.who, x.act)).join("")}</ul>`
-      : empty("calendar", "Nessun allenamento in programma", "Tocca + per aggiungerne uno."),
-    next.length ? `<a class="more" href="#/coach/calendario">Vedi tutti</a>` : "")}
-  ${bnav("", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
-}
 
-// ---------------------------------------------------------- Kiss & Cry (Fase 1 di PIANO.md, solo modalità sviluppo)
-// Stile nuovo (classe .kc su <html>): Bricolage Grotesque + Inter, codice colori "un colore, un significato"
+// ---------------------------------------------------------- Kiss & Cry (Fase 1 di PIANO.md, per tutti dal 22/12)
+// Stile dell'app (classe .kc su <html>, in index.html): Bricolage Grotesque + Inter, codice colori "un colore, un significato"
 // (azzurro allenamento, verde acqua lezione privata, tratteggio orario libero, viola azione, oro festa, rosso errori).
 // Home allenatrice: da confermare → calendario della settimana a colonne orarie → pass + giorni → numeri.
 // Oggi dell'alunno: per te → calendario → pass → scheda. Il "pass di gara" è sempre il prossimo appuntamento.
-const kc = () => !!(be && be.dev);
-// aiuto "?": nelle pagine rifatte c'è una versione -kc (i testi di sempre restano per l'app di tutti)
-const helpFor = () => (kc() && HELP[`${S.page}-kc`]) || HELP[S.page] || [];
+const helpFor = () => HELP[S.page] || [];
 // [nome intero (letto da VoiceOver), icona, nome corto della pillola]
 const KIND = { t: ["Allenamento", "users", "Allenamento"], l: ["Lezione privata", "user", "Privata"], f: ["Orario libero", "free", "Libero"] };
 const kpill = (k) => `<span class="kpill k-${k}">${icon(KIND[k][1])}<span aria-hidden="true">${KIND[k][2]}</span><span class="sr">${KIND[k][0]}</span></span>`;
@@ -1126,7 +1045,7 @@ function homeEditor(r) {
     <div class="hm-foot"><button type="button" class="btn ghost" data-act="hm-reset">${icon("refresh")} Ordine iniziale</button>
       <button type="button" class="btn" data-act="hm-done">${icon("check")} Fine</button></div></section>`;
 }
-function renderCoachHomeKC() {
+function renderCoachHome() {
   if (isDragging()) { S.pendingRender = () => renderCoachHome(); return; }
   const { n, avg, active } = numbers();
   const items = coachItems(), first = items[0], next = items.slice(1, 4), box = S.metaErr ? [] : inbox();
@@ -1170,7 +1089,7 @@ function kreqRow({ kind, s, t }) {
       : `<button class="btn ghost" data-act="c-lr-no" data-code="${s.code}" data-id="${t.id}">Rifiuta<span class="sr"> la lezione di ${esc(s.name)}</span></button>
          <button class="btn" data-act="c-lr-ok" data-code="${s.code}" data-id="${t.id}">Conferma<span class="sr"> la lezione di ${esc(s.name)}</span></button>`}</div></li>`;
 }
-function studentTodayKC(s) {
+function studentToday(s) {
   const plan = s.plan || [], done = checksDone(s), items = studentItems(s), first = items[0];
   const stk = myStickers(s)[0], fresh = stk && Date.now() - stk.at < 14 * 86400000;
   const p = plan.length ? Math.round((done / plan.length) * 100) : 0;
@@ -1301,16 +1220,7 @@ const ym = (d) => d.slice(0, 7);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // richieste ancora senza risposta per un orario libero
 const reqsFor = (t) => S.students.filter((s) => s.reqs && s.reqs[t.id] && !s.reqs[t.id].st && !s.reqs[t.id].cancel);
-// che cosa è, scritto per esteso: nella nuova versione ogni riga lo dice
-function kindWho(t) {
-  if (!t.dur) return `Allenamento · ${whoOf(t)}`;
-  if (t.who) return `${LP()} · ${nameOf(t.who)}`;
-  const n = reqsFor(t).length;
-  return n ? `${OL()} · ${plural(n, "richiesta", "richieste")}` : OL();
-}
-const DAYC = ["--lilac", "--pink", "--sky", "--sage", "--yellow", "--orange", "--lilac"]; // un colore per giorno della settimana
 const allItems = () => sortTrainings([...S.meta.trainings, ...S.meta.slots].filter((t) => t.date >= today()));
-const actOf = (t) => (t.dur ? "c-edit-slot" : "c-edit-tr");
 function monthMap(m) {
   const map = {};
   const add = (d, k, n = 1) => { if (!d.startsWith(m)) return; const x = map[d] || (map[d] = { tr: 0, les: 0, free: 0, ask: 0 }); x[k] += n; };
@@ -1322,8 +1232,7 @@ const daySummary = (x) => !x ? "niente in programma" : [x.tr && plural(x.tr, "al
   x.les && plural(x.les, "lezione prenotata", "lezioni prenotate"), x.free && plural(x.free, "orario libero", "orari liberi"),
   x.ask && plural(x.ask, "richiesta da confermare", "richieste da confermare")].filter(Boolean).join(", ");
 // segni sul giorno: forme diverse, mai solo colore (quadrato = allenamento, cerchio pieno = prenotata, cerchio vuoto = libero)
-const MK = { tr: "Allenamento", les: "Lezione prenotata", free: "Orario libero" };
-const MKS = { tr: "Allenamento", les: "Privata", free: "Libero" }; // legenda corta in dev
+const MK = { tr: "Allenamento", les: LP, free: OL };
 const mk = (k) => `<i class="mk k-${k}"></i>`;
 function monthGrid() {
   const t0 = today(), m = S.calM, [y, mo] = m.split("-").map(Number);
@@ -1346,7 +1255,7 @@ function monthGrid() {
       <button type="button" class="icon" data-act="c-cal-m" data-d="1" aria-label="Mese successivo">${icon("arrow")}</button></span></div>
     <div class="cal-w" aria-hidden="true">${["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((w, i) => `<span${i > 4 ? ' class="wk"' : ""}>${w}</span>`).join("")}</div>
     <div class="cal-g"${S.calSlide ? ` data-slide="${S.calSlide > 0 ? "r" : "l"}"` : ""}>${cells.join("")}</div>
-    <p class="legend cal-lg" data-help="legend" aria-hidden="true">${Object.entries(kc() ? MKS : MK).map(([k, l]) => `<span class="lg">${mk(k)}${l}</span>`).join("")}<span class="lg"><i class="mk k-ask"></i>Richiesta</span></p>
+    <p class="legend cal-lg" data-help="legend" aria-hidden="true">${Object.entries(MK).map(([k, l]) => `<span class="lg">${mk(k)}${l}</span>`).join("")}<span class="lg"><i class="mk k-ask"></i>Richiesta</span></p>
   </section>`;
 }
 // il calendario del mese sta nel Calendario e (in dev) anche nella Home: si ridisegna la pagina dove si è
@@ -1381,32 +1290,17 @@ function renderCoachMonth() {
   const view = `<div class="chips seg-tabs" role="group" aria-label="Vista" data-help="view">${[["mese", "Mese"], ["elenco", "Elenco"]].map(([k, l]) =>
     `<button type="button" class="chip f" data-act="c-cal-view" data-id="${k}" aria-pressed="${S.calView === k}">${l}</button>`).join("")}</div>`;
   let body;
-  if (kc() && S.calView === "elenco") {
-    // Kiss & Cry: niente colori per giorno della settimana (il colore dice il tipo): carte bianche con le righe
+  if (S.calView === "elenco") {
+    // niente colori per giorno della settimana (il colore dice il tipo): carte bianche con le righe
     const list = coachItems();
     body = list.length ? `<div class="kel">${dayCards(list)}</div>`
       : `<div class="card">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione privata.")}</div>`;
-  } else if (kc()) {
-    body = `${monthGrid()}${freeDays()}${kcDay()}`;
-  } else if (S.calView === "elenco") {
-    const days = [...new Set(all.map((t) => t.date))];
-    body = days.length ? days.map((d) => { const dt = parseDate(d), id = `hD${d.replace(/-/g, "")}`;
-      return `<section class="dayc" style="--dc: var(${DAYC[(dt.getDay() + 6) % 7]})" aria-labelledby="${id}">
-        <h2 class="dayc-d" id="${id}"><span aria-hidden="true"><small>${dt.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</small><b>${dt.getDate()}</b><small>${monShort(d)}</small></span><span class="sr">${fmtDay(d, true)}</span></h2>
-        <ul class="dayc-l">${all.filter((t) => t.date === d).map((t) => `<li><button class="dayc-i" data-act="${actOf(t)}" data-id="${t.id}">
-          <span><b>${t.time ? esc(t.time) : "Orario da decidere"}</b>${esc(kindWho(t))}${t.place ? `<small>${esc(t.place)}</small>` : ""}</span>${icon("chevron", "chev")}</button></li>`).join("")}</ul></section>`; }).join("")
-      : `<div class="card">${empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione privata.")}</div>`;
-  } else {
-    const items = sortTrainings([...S.meta.trainings, ...S.meta.slots].filter((t) => t.date === S.calD));
-    body = `${monthGrid()}${sect("hDay", cap(fmtDay(S.calD, true)), items.length
-      ? `<ul class="trs">${items.map((t) => trRow(t, kindWho(t), actOf(t))).join("")}</ul>`
-      : empty("calendar", "Niente in programma", "Tocca + per aggiungere un allenamento o una lezione in questo giorno."))}`;
-  }
+  } else body = `${monthGrid()}${freeDays()}${kcDay()}`;
   paint(`${demoBanner()}
   ${coachTop("Calendario", all.length ? `${all.length} in programma` : "Niente in programma")}
   ${metaWarn()}
-  ${box.length ? (kc() ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
-    <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : sect("hInbox", "Da confermare", `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>`)) : ""}
+  ${box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
+    <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : ""}
   ${view}${body}
   ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
 }
@@ -1466,7 +1360,7 @@ function renderCoachStats() {
 // lezioni private di un alunno, nel suo profilo (nuova versione): prenotate, richieste, prenota subito
 function lessonsBox(s) {
   const les = lessonsFor(S.meta, s), box = S.metaErr ? [] : inbox().filter((x) => x.s.code === s.code);
-  return sect("hLessons", "Lezioni private", `${les.length ? `<ul class="trs">${les.map((t) => trRow(t, LP(), "c-edit-slot")).join("")}</ul>`
+  return sect("hLessons", "Lezioni private", `${les.length ? `<ul class="trs">${les.map((t) => trRow(t, LP, "c-edit-slot")).join("")}</ul>`
       : `<p class="muted">${s.priv ? "Nessuna lezione prenotata." : "Non vede gli orari liberi (si attiva con la matita in basso), ma puoi prenotargli una lezione."}</p>`}
     ${box.length ? `<ul class="trs reqs">${box.map(inboxRow).join("")}</ul>` : ""}
     ${S.metaErr ? "" : `<button class="btn ghost wide" data-act="c-book" data-code="${s.code}">${icon("plus")} Prenota una lezione</button>`}`);
@@ -1578,8 +1472,7 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
       ${body}
     </form>`;
   $sheet.hidden = false;
-  // con un pannello aperto scorre solo il pannello: la pagina sotto resta ferma
-  document.documentElement.classList.add("lock");
+  if (fresh) lockPage();
   $root.setAttribute("aria-hidden", "true");
   $root.inert = true;
   const f = $sheet.querySelector("form");
@@ -1607,6 +1500,19 @@ function openSheet({ title, body, onSubmit = () => {}, focus = "title", live = f
   setTimeout(() => (target ? target.focus() : restoreFocus(f.querySelector("#sheetTitle"))), 50);
   return f;
 }
+// con un pannello aperto scorre solo il pannello. Su iPhone overflow: hidden non ferma la pagina sotto:
+// si fissa il body nel punto in cui era (style.css, html.lock) e alla chiusura si torna lì
+let lockY = 0;
+function lockPage() {
+  lockY = window.scrollY;
+  document.body.style.top = `-${lockY}px`;
+  document.documentElement.classList.add("lock");
+}
+function unlockPage() {
+  document.documentElement.classList.remove("lock");
+  document.body.style.top = "";
+  window.scrollTo(0, lockY);
+}
 async function canLeave() {
   const f = $sheet.querySelector("form");
   if (!f || !f.dataset.dirty) return true;
@@ -1618,7 +1524,7 @@ function closeSheet() {
   if (wasOpen) ghost($sheet, (g) => Promise.all([move(g.querySelector(".sheet-panel"), { transform: ["none", "translateY(100%)"] }, { duration: 0.28 }),
     move(g.querySelector(".sheet-bg"), { opacity: [1, 0] }, { duration: 0.22, ease: "easeOut" })]), "sheet-ghost");
   $sheet.hidden = true; $sheet.innerHTML = "";
-  document.documentElement.classList.remove("lock");
+  if (wasOpen) unlockPage();
   $root.removeAttribute("aria-hidden"); $root.inert = false;
   if (wasOpen) {
     // dopo un salvataggio la lista viene ridisegnata e il pulsante originale non esiste più:
@@ -1698,8 +1604,7 @@ const ACTIONS = {
     const s = S.student, id = el.dataset.id, was = !!(s.checks && s.checks[id]);
     const all = !was && (s.plan || []).length && checksDone(s) + 1 === s.plan.length;
     await be.setCheck(s.code, id, was ? null : Date.now());
-    if (all && kc()) party();
-    else if (all) { celebrate(); ok("Scheda completata, grande!"); }
+    if (all) party();
   },
   async "s-reset"() {
     if (await ask("Vuoi togliere tutte le spunte e ricominciare la scheda?")) { await be.resetChecks(S.student.code); gone("Scheda ricominciata"); }
@@ -1709,7 +1614,7 @@ const ACTIONS = {
     const st = S.student, free = (st.open || []).filter((o) => !(st.reqs || {})[o.id]);
     openSheet({ title: "Chiedi una lezione", body: `
       <p class="muted small">Scegli un orario: ${cref("la")} riceve la richiesta e la conferma. Fino a quel momento l'orario resta libero anche per gli altri.</p>
-      ${free.length ? `<ul class="trs">${free.map((t) => trRow(t, LP(), "s-req")).join("")}</ul>`
+      ${free.length ? `<ul class="trs">${free.map((t) => trRow(t, LP, "s-req")).join("")}</ul>`
         : `<p class="muted">Al momento non ci sono orari liberi.</p>`}
       <div class="sheet-btns"><button type="button" class="btn ghost" data-act="close">Annulla</button></div>` });
   },
@@ -1730,8 +1635,8 @@ const ACTIONS = {
     const st = S.student, t = (st.lessons || []).find((o) => o.id === el.dataset.id);
     if (!t) return;
     const sent = st.reqs && st.reqs[t.id] && st.reqs[t.id].cancel;
-    openSheet({ title: LP(), body: `
-      <ul class="trs">${trRow(t, LP())}</ul>
+    openSheet({ title: LP, body: `
+      <ul class="trs">${trRow(t, LP)}</ul>
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
       ${sent ? `<p class="muted">Hai disdetto questa lezione: ${cref("la")} la toglierà dal calendario.</p>`
         : canCancel(t) ? `<p class="muted small">Puoi disdirla fino a ${CANCEL_HOURS} ore prima.</p>`
@@ -1818,7 +1723,7 @@ const ACTIONS = {
       ${help ? `<small class="mi-help" id="h-${act}">${help}</small>` : ""}</li>`;
     openSheet({ title: "Impostazioni", live: true, body: `<div class="scroll">
       <h3 class="cat">Generale</h3>
-      <ul class="menu">${be.dev ? mi("c-name", "user", S.meta.coach ? `Il tuo nome: ${esc(S.meta.coach)}` : "Il tuo nome", "Lo vedono anche gli alunni.") : ""}
+      <ul class="menu">${mi("c-name", "user", S.meta.coach ? `Il tuo nome: ${esc(S.meta.coach)}` : "Il tuo nome", "Lo vedono anche gli alunni.")}
         ${mi("a11y", "a11y", "Accessibilità")}
         ${mi("c-transfer", "phone", "Aggiungi un dispositivo", "Per usare l'app su un altro telefono o dopo averlo cambiato.")}
         ${mi("intro", "help", "Rivedi la presentazione")}</ul>
@@ -2123,8 +2028,8 @@ async function importBackup(e) {
     const existing = new Set(S.students.map((s) => s.code));
     const toAdd = data.students.filter((s) => s.code && !existing.has(s.code));
     // gruppi e allenamenti (backup dalla versione 2): solo se qui non ce ne sono ancora
-    const bm = normMeta(data.meta), useMeta = !S.metaErr && (bm.groups.length || bm.trainings.length || bm.slots.length)
-      && !S.meta.groups.length && !S.meta.trainings.length && !S.meta.slots.length;
+    const bm = normMeta(data.meta), useMeta = !S.metaErr && (bm.groups.length || bm.trainings.length || bm.slots.length || (bm.hist || []).length)
+      && !S.meta.groups.length && !S.meta.trainings.length && !S.meta.slots.length && !(S.meta.hist || []).length;
     // elenco degli elementi cambiato dall'allenatrice: solo se qui c'è ancora quello iniziale
     const useEl = !S.metaErr && !!bm.elements && !S.meta.elements;
     if (!(await ask(`Nel backup ci sono ${data.students.length} alunni, ${toAdd.length} non presenti ora.${useMeta ? " Ci sono anche gruppi e allenamenti." : ""}${useEl ? " C'è anche il tuo elenco degli elementi." : ""} Ripristinarli?`))) return;
@@ -2167,9 +2072,8 @@ const groupSelect = (curG) => S.meta.groups.length ? `<label>Gruppo<select name=
 // extra: modifiche da applicare insieme, { codice: { group: "" } }.
 // Si chiama solo dopo un'azione dell'allenatrice, mai da un aggiornamento dei dati (niente cicli).
 // copie nel documento dell'alunno: allenamenti del gruppo, orari liberi (se ha le lezioni private), sue lezioni
-// in modalità sviluppo anche il nome dell'allenatrice (l'alunno non può leggere meta/coach)
-const copiesFor = (meta, s) => ({ sched: schedFor(meta, s), open: openFor(meta, s), lessons: lessonsFor(meta, s),
-  ...(be.dev ? { coach: meta.coach || "" } : {}) });
+// e il nome dell'allenatrice (l'alunno non può leggere meta/coach)
+const copiesFor = (meta, s) => ({ sched: schedFor(meta, s), open: openFor(meta, s), lessons: lessonsFor(meta, s), coach: meta.coach || "" });
 const SAME = { sched: sameSched, open: sameSlots, lessons: sameSlots, coach: (a, b) => (a || "") === (b || "") };
 // modifiche da scrivere per un alunno: extra + copie cambiate + richieste da chiudere
 // (orario sparito o passato, già prenotato da lui, preso da un altro → "non confermata", disdetta già gestita)
@@ -2199,11 +2103,9 @@ async function syncSched(meta, extra = {}, withMeta = false) {
   return list.length;
 }
 async function saveMeta(meta, extra) {
-  // modalità sviluppo: prima di cancellare i giorni passati se ne tiene il riassunto (storico per le statistiche)
-  if (be.dev) {
-    const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today()).filter((h) => !have.has(h.id));
-    if (add.length) meta = { ...meta, hist: [...(meta.hist || []), ...add] };
-  }
+  // prima di cancellare i giorni passati se ne tiene il riassunto (storico per le statistiche)
+  const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today()).filter((h) => !have.has(h.id));
+  if (add.length) meta = { ...meta, hist: [...(meta.hist || []), ...add] };
   meta = { ...meta, slots: pruneOld(meta.slots || []), trainings: pruneOld(meta.trainings || []) };
   S.meta = meta;
   return syncSched(meta, extra, true);
@@ -2240,8 +2142,8 @@ function apptSheet({ date = addDays(1), kind = "tr", who = "" } = {}) {
   const studs = S.students;
   const f = openSheet({ title: "Nuovo appuntamento", body: `
     <fieldset class="seg"><legend>Che cosa</legend><div class="seg-opts">
-      <label class="seg-opt kind"><input type="radio" name="kind" value="tr" ${kind === "tr" ? "checked" : ""}>${icon("group")}<span>${kc() ? "Allenamento" : "Allenamento di gruppo"}</span></label>
-      <label class="seg-opt kind"><input type="radio" name="kind" value="les" ${kind === "les" ? "checked" : ""}>${icon("user")}<span>${kc() ? "Privata" : "Lezione privata"}</span></label>
+      <label class="seg-opt kind"><input type="radio" name="kind" value="tr" ${kind === "tr" ? "checked" : ""}>${icon("group")}<span>Allenamento</span></label>
+      <label class="seg-opt kind"><input type="radio" name="kind" value="les" ${kind === "les" ? "checked" : ""}>${icon("user")}<span>Privata</span></label>
     </div></fieldset>
     <div class="two"><label>Data<input type="date" name="date" required min="${today()}" value="${esc(date)}"></label>
       <label>Ora<input type="time" name="time" value="${kind === "les" ? "16:00" : ""}"></label></div>
@@ -2425,7 +2327,7 @@ function slotSheet(t) {
   // nuova versione: si può prenotare per qualunque alunno; in cima chi l'ha chiesto, da confermare con un tocco
   const privs = B ? S.students : S.students.filter((x) => x.priv || (t && x.code === t.who));
   const asks = B ? inbox().filter((x) => x.t.id === t.id) : [];
-  openSheet({ title: t ? (B && !t.who ? OL() : LP()) : kc() ? "Orari liberi" : "Nuovi orari liberi", body: `
+  openSheet({ title: t ? (B && !t.who ? OL : LP) : "Orari liberi", body: `
     ${asks.length ? `<h3 class="cat">${asks[0].kind === "cancel" ? "Disdetta" : asks.length === 1 ? "Chi l'ha chiesto" : `L'hanno chiesto in ${asks.length}`}</h3>
       <ul class="trs reqs">${asks.map(inboxRow).join("")}</ul>` : ""}
     <div class="two"><label>Data<input type="date" name="date" required value="${esc(t ? t.date : addDays(1))}"></label>

@@ -46,7 +46,7 @@ async def main():
         # Home (dashboard): numeri riassuntivi e prossimi allenamenti
         await pg.goto(B + "#/coach"); await pg.wait_for_timeout(500)
         assert await pg.locator(".stat b >> nth=0").inner_text() == "10", "numero di alunni nella Home"
-        # Kiss & Cry (solo dev): pass di gara = prossimo appuntamento, poi tre righe divise per giorno
+        # Kiss & Cry: pass di gara = prossimo appuntamento, poi tre righe divise per giorno
         assert await pg.locator("section:has(#hNext) .pass").count() == 1, "pass del prossimo appuntamento"
         assert await pg.locator("section:has(#hNext) .kap").count() == 3, "tre prossimi appuntamenti"
         assert set(await pg.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family)")) >= {"Inter KC", "Bricolage KC"}, "font dell'app (public/fonts)"
@@ -444,7 +444,7 @@ async def main():
         await pg.uncheck("[data-pref=contrast]")
         await pg.click("label.seg-opt:has([name=dsTheme][value=auto])")
         await pg.emulate_media(color_scheme="dark"); await pg.wait_for_timeout(100)
-        assert await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()") == "#1B1433", "automatico segue il telefono (Kiss & Cry in dev)"
+        assert await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()") == "#1B1433", "automatico segue il telefono "
         await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         await pg.click("label.seg-opt:has([name=dsTheme][value=auto])")
         assert await pg.locator("#dsContrast td.ko").count() == 0, "automatico in scuro"
@@ -495,7 +495,8 @@ async def main():
         await pg.route("https://www.gstatic.com/**", lambda r: r.abort())
         await pg.click("[data-act=dev-exit]"); await pg.wait_for_timeout(500)
         assert await pg.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)") >= base * 1.3 - .1, "la preferenza resta fuori dalla modalità dev"
-        assert await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--pink').trim()") == "#eda9f3", "gli override colore dev non arrivano agli utenti"
+        assert await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--pink').trim()") != "#ff0000", "gli override colore dev non arrivano agli utenti"
+        assert await pg.evaluate("document.documentElement.classList.contains('kc')"), "stile Kiss & Cry per tutti"
 
         errs[n_err:] = [e for e in errs[n_err:] if "firebasejs" not in e and "net::ERR_FAILED" not in e]
         await pg.unroute("https://www.gstatic.com/**")
@@ -1069,6 +1070,57 @@ async def main():
         await p6.goto(B + "#/profilo"); await p6.wait_for_timeout(500)
         assert "Allenatrice: Marti <b>" in await p6.locator(".profile small").inner_text()
         await ctx6.close()
+
+        # pannello aperto: col dito scorre solo il pannello, la pagina sotto resta ferma e poi torna dov'era
+        ctx7 = await b.new_context(viewport={"width": 375, "height": 667}, has_touch=True, is_mobile=True, service_workers="block")
+        await ctx7.add_init_script(ASK); await ctx7.add_init_script(INTRO0)
+        p7 = await ctx7.new_page(); p7.on("pageerror", lambda e: errs.append(str(e)))
+        cdp = await ctx7.new_cdp_session(p7)
+        async def swipe(y, d):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 180, "y": y}]})
+            for i in range(1, 11):
+                await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 180, "y": y + d * i / 10}]}); await p7.wait_for_timeout(12)
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); await p7.wait_for_timeout(350)
+        top = lambda: p7.evaluate("document.querySelector('#app').getBoundingClientRect().top")
+        await p7.goto(B + "?dev#/coach"); await p7.wait_for_timeout(800)
+        await swipe(500, -300); y0 = await top(); assert y0 < -200, ("a pannello chiuso la pagina scorre", y0)
+        await p7.click("[data-act=c-new-appt]"); await p7.wait_for_timeout(500)
+        await p7.evaluate("document.querySelectorAll('.sheet-panel details').forEach((d) => { d.open = true; })")
+        await swipe(20, 250); await swipe(500, -300); await swipe(500, -300)
+        assert await p7.evaluate("document.querySelector('.sheet-panel').scrollTop") > 0, "il pannello scorre"
+        await swipe(300, 300); await swipe(300, 300); await swipe(300, 300)
+        assert abs(await top() - y0) <= 1, ("la pagina sotto resta ferma", y0, await top())
+        await p7.keyboard.press("Escape"); await p7.wait_for_timeout(500)
+        assert abs(await top() - y0) <= 1 and await p7.evaluate("scrollY") > 200, "chiuso il pannello la pagina è dov'era"
+        await swipe(300, 200); assert await top() > y0 + 50, "chiuso il pannello la pagina scorre di nuovo"
+        await ctx7.close()
+
+        # app per tutti (fuori da ?dev, in demo): stile nuovo, niente Impara, niente file di sviluppo, nome e storico attivi
+        ctx8 = await b.new_context(viewport={"width": 375, "height": 667}, service_workers="block")
+        await ctx8.add_init_script(ASK); await ctx8.add_init_script(INTRO0)
+        p8 = await ctx8.new_page(); p8.on("pageerror", lambda e: errs.append(str(e)))
+        reqs = []; p8.on("request", lambda r: reqs.append(r.url))
+        await p8.route("**/config.js", lambda r: r.fulfill(content_type="text/javascript", body='export const CONFIG = { firebase: { apiKey: "INSERISCI" } };'))
+        await p8.goto(B + "#/coach"); await p8.wait_for_timeout(700)
+        if await p8.locator("[data-act=c-demo]").count(): await p8.click("[data-act=c-demo]"); await p8.wait_for_timeout(500)
+        assert await p8.evaluate("document.documentElement.classList.contains('kc')")
+        await p8.click("[data-act=c-settings]"); await p8.click("[data-act=c-name]"); await p8.wait_for_timeout(300)
+        await p8.fill("input[name=coach]", "Marti"); await p8.click(".sheet-btns .btn[type=submit]"); await p8.wait_for_timeout(500)
+        assert await p8.locator("h1").inner_text() == "Ciao, Marti", "nome dell'allenatrice per tutti"
+        await p8.evaluate("""() => { const d = JSON.parse(localStorage.pg_demo_v1);
+            d.meta.trainings = [...(d.meta.trainings || []), { id: "tp", date: "2026-01-05", time: "18:00", group: "", place: "", note: "" }];
+            d.meta.slots = d.meta.slots || []; d.meta.groups = d.meta.groups || []; localStorage.pg_demo_v1 = JSON.stringify(d); }""")
+        await p8.reload(); await p8.wait_for_timeout(700)
+        if await p8.locator("[data-act=c-demo]").count(): await p8.click("[data-act=c-demo]"); await p8.wait_for_timeout(500)
+        assert [h["id"] for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist || []")] == ["tp"], "storico per tutti"
+        await p8.goto(B + "#/coach/alunni"); await p8.wait_for_timeout(300)
+        await p8.click("[data-act=c-new]"); await p8.fill("input[name=name]", "Prova"); await p8.click(".sheet-btns .btn[type=submit]"); await p8.wait_for_timeout(500)
+        code = await p8.evaluate("Object.entries(JSON.parse(localStorage.pg_demo_v1).students).find(([, s]) => s.name === 'Prova')[0]")
+        await p8.evaluate(f"localStorage.pg_my_code = '{code}'; localStorage.removeItem('pg_role')")
+        await p8.goto(B + "#/impara"); await p8.wait_for_timeout(500)
+        assert await p8.locator("nav.bnav a").count() == 3 and await p8.locator("[data-learn]").count() == 0, "Impara resta solo in sviluppo"
+        assert not [u for u in reqs if u.endswith(("design.js", "learn.js"))], "file di sviluppo non scaricati"
+        await ctx8.close()
 
         await b.close()
         assert not errs, errs

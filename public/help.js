@@ -9,10 +9,16 @@ const SET_C = ["settings", "settings", "Impostazioni", "Testo più grande e colo
 
 export const HELP = {
   "c-home": [
-    ["stats", "chart", "In sintesi", "Quanti alunni hai, la media dei loro progressi e quanti hanno usato la scheda negli ultimi 7 giorni. «Tutte le statistiche» apre la pagina con tutti i numeri."],
     ["inbox", "user", "Da confermare", "Le richieste di lezione privata e le disdette degli alunni. Tocca Conferma o Rifiuta: l'alunno vede la risposta nella sua app."],
-    ["feat", "calendar", "Prossimo appuntamento", "Il primo allenamento o lezione in programma. Toccalo per cambiarlo o eliminarlo."],
-    ["next", "clock", "Poi in calendario", "Gli appuntamenti successivi. «Vedi tutti» apre il calendario."],
+    ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono gli appuntamenti alla loro ora: azzurro allenamento, verde lezione privata, tratteggiato orario libero. Tocca un giorno: se ha un appuntamento si apre, se ne ha di più li vedi sotto, se è vuoto ne aggiungi uno. Le frecce cambiano settimana, «Mese» apre il calendario. All'inizio è nascosta: si mostra da «Modifica la Home»."],
+    ["feat", "calendar", "Prossimo appuntamento", "Il biglietto con il primo appuntamento in programma: ora, con chi e dove. Toccalo per cambiarlo o eliminarlo."],
+    ["next", "clock", "Prossimi appuntamenti", "Gli appuntamenti successivi, divisi per giorno. «Tutti» apre il calendario."],
+    ["month", "calendar", "Calendario del mese", "Tocca un giorno per vedere sotto cosa c'è. Le frecce cambiano mese. Oggi ha il bordo, il giorno scelto è scuro, i giorni con orari liberi per le private hanno il bordo tratteggiato."],
+    ["legend", "todo", "Simboli", "Quadrato: allenamento. Cerchio pieno: lezione privata prenotata. Cerchio tratteggiato: orario libero. Puntino in alto: c'è una richiesta."],
+    ["freedays", "free", "Disponibilità per le private", "I prossimi giorni in cui hai messo orari liberi per le lezioni private, con quanti orari. Nel mese sono i giorni con il bordo tratteggiato. Tocca un giorno per vedere i suoi orari."],
+    ["day", "clock", "Il giorno scelto", "Gli appuntamenti del giorno toccato nel mese. Toccane uno per cambiarlo."],
+    ["stats", "chart", "I numeri", "La media dei progressi degli alunni, quanti sono e quanti hanno usato la scheda negli ultimi 7 giorni. «Tutte le statistiche» apre la pagina con tutti i numeri."],
+    ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
     ["fab", "plus", "Pulsante +", "Aggiunge un allenamento di gruppo o una lezione privata."],
     NAV_C, SET_C, HELP_B,
   ],
@@ -39,7 +45,7 @@ export const HELP = {
     ["inbox", "user", "Da confermare", "Richieste di lezione e disdette: rispondi con un tocco."],
     ["view", "calendar", "Mese o Elenco", "«Mese» mostra il calendario, «Elenco» tutti gli appuntamenti in fila, giorno per giorno."],
     ["month", "calendar", "Calendario del mese", "Tocca un giorno per vedere cosa c'è. Le frecce cambiano mese. Oggi ha il bordo, il giorno scelto è scuro."],
-    ["legend", "todo", "Simboli", "Quadrato: allenamento di gruppo. Cerchio pieno: lezione prenotata. Cerchio vuoto: orario libero. Puntino in alto: c'è una richiesta."],
+    ["legend", "todo", "Simboli", "Quadrato: allenamento di gruppo. Cerchio pieno: lezione privata prenotata. Cerchio tratteggiato: orario libero. Puntino in alto: c'è una richiesta."],
     ["freedays", "free", "Disponibilità per le private", "I prossimi giorni in cui hai messo orari liberi per le lezioni private, con quanti orari. Nel mese sono i giorni con il bordo tratteggiato. Tocca un giorno per vedere i suoi orari."],
     ["day", "clock", "Il giorno scelto", "Gli appuntamenti di quel giorno. Toccane uno per cambiarlo; su un orario con richieste puoi confermare chi preferisci."],
     ["fab", "plus", "Pulsante +", "Aggiunge un appuntamento nel giorno scelto: un allenamento oppure una o più lezioni private, anche ogni settimana."],
@@ -78,9 +84,10 @@ export const HELP = {
     HELP_B,
   ],
   "s-oggi": [
-    ["week", "calendar", "La tua settimana", "I prossimi 7 giorni: oggi è quello scuro, il pattino segna i giorni con un allenamento o una lezione."],
-    ["feat", "calendar", "Prossimo appuntamento", "Il tuo prossimo allenamento o lezione privata, con ora e luogo."],
-    ["next", "clock", "Poi in calendario", "Gli appuntamenti successivi. Tocca una lezione privata per vederla o disdirla."],
+    ["perte", "gift", "Per te", "L'ultimo sticker che hai ricevuto. Toccalo per rivederlo."],
+    ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono i tuoi appuntamenti alla loro ora: azzurro allenamento, verde lezione privata. Tocca un giorno per vedere cosa c'è. Le frecce cambiano settimana."],
+    ["next", "calendar", "In arrivo", "Il biglietto con il tuo prossimo allenamento o lezione privata: ora, con chi e dove. Tocca una lezione per vederla o disdirla."],
+    ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
     ["priv", "user", "Lezioni private", "«Chiedi una lezione» mostra gli orari liberi: scegline uno e aspetta la conferma. Puoi disdire fino a 24 ore prima."],
     ["scheda", "check", "La tua scheda", "Gli esercizi da fare durante il pattinaggio libero. Toccane uno per spuntarlo quando l'hai fatto."],
     ["nav", "home", "Barra in basso", "La casetta è Oggi, il grafico sono i Progressi, la persona è il tuo Profilo. Tocca per cambiare pagina."],
@@ -213,25 +220,3 @@ export function endTour(focusBack = true) {
     if (el) el.focus({ preventScroll: true });
   }
 }
-
-// Kiss & Cry (solo modalità sviluppo): Home allenatrice e Oggi dell'alunno rifatte
-HELP["c-home-kc"] = [
-  ["inbox", "user", "Da confermare", "Le richieste di lezione privata e le disdette degli alunni. Tocca Conferma o Rifiuta: l'alunno vede la risposta nella sua app."],
-  ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono gli appuntamenti alla loro ora: azzurro allenamento, verde lezione privata, tratteggiato orario libero. Tocca un giorno: se ha un appuntamento si apre, se ne ha di più li vedi sotto, se è vuoto ne aggiungi uno. Le frecce cambiano settimana, «Mese» apre il calendario. All'inizio è nascosta: si mostra da «Modifica la Home»."],
-  ["feat", "calendar", "Prossimo appuntamento", "Il biglietto con il primo appuntamento in programma: ora, con chi e dove. Toccalo per cambiarlo o eliminarlo."],
-  ["next", "clock", "Prossimi appuntamenti", "Gli appuntamenti successivi, divisi per giorno. «Tutti» apre il calendario."],
-  ["month", "calendar", "Calendario del mese", "Tocca un giorno per vedere sotto cosa c'è. Le frecce cambiano mese. Oggi ha il bordo, il giorno scelto è scuro, i giorni con orari liberi per le private hanno il bordo tratteggiato."],
-  ["legend", "todo", "Simboli", "Quadrato: allenamento. Cerchio pieno: lezione privata prenotata. Cerchio tratteggiato: orario libero. Puntino in alto: c'è una richiesta."],
-  ["freedays", "free", "Disponibilità per le private", "I prossimi giorni in cui hai messo orari liberi per le lezioni private, con quanti orari. Nel mese sono i giorni con il bordo tratteggiato. Tocca un giorno per vedere i suoi orari."],
-  ["day", "clock", "Il giorno scelto", "Gli appuntamenti del giorno toccato nel mese. Toccane uno per cambiarlo."],
-  ["stats", "chart", "I numeri", "La media dei progressi degli alunni, quanti sono e quanti hanno usato la scheda negli ultimi 7 giorni. «Tutte le statistiche» apre la pagina con tutti i numeri."],
-  ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
-  ...HELP["c-home"].filter(([k]) => !["stats", "inbox", "feat", "next"].includes(k)),
-];
-HELP["s-oggi-kc"] = [
-  ["perte", "gift", "Per te", "L'ultimo sticker che hai ricevuto. Toccalo per rivederlo."],
-  ["cal", "calendar", "Calendario della settimana", "Ogni colonna è un giorno, a partire da oggi; i numeri a sinistra sono le ore. I blocchi sono i tuoi appuntamenti alla loro ora: azzurro allenamento, verde lezione privata. Tocca un giorno per vedere cosa c'è. Le frecce cambiano settimana."],
-  ["next", "calendar", "In arrivo", "Il biglietto con il tuo prossimo allenamento o lezione privata: ora, con chi e dove. Tocca una lezione per vederla o disdirla."],
-  ["hmedit", "edit", "Modifica la Home", "Scegli l'ordine delle sezioni e quali vedere: tieni premuto e trascina, oppure usa le frecce. La scelta vale solo su questo telefono."],
-  ...HELP["s-oggi"].filter(([k]) => !["week", "feat", "next"].includes(k)),
-];

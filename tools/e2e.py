@@ -1172,7 +1172,7 @@ async def main():
         await flt(who=who, k="l"); assert await ids() == await want(f"(h) => h.who === '{who}'")
         await flt(n="si"); assert await ids() == await want(f"(h) => h.who === '{who}' && h.n")
         await p9.click("[data-act=c-hist-unf][data-id=all]")
-        await flt(wd="5"); assert await ids() == await want("(h) => new Date(h.d + 'T12:00').getDay() === 6")
+        await flt(wd="5"); assert await ids() == await want("(h) => !h.u && new Date(h.d + 'T12:00').getDay() === 6")
         await p9.click("[data-act=c-hist-unf]"); await flt(p="Pista piccola"); assert await ids() == await want("(h) => h.p === 'Pista piccola'") and len(await ids()) == 1
         await p9.click("[data-act=c-hist-unf]"); await flt(from_="2025-01-01", to="2026-12-01")
         assert await ids() == await want("(h) => h.d >= '2025-01-01' && h.d <= '2026-12-01'")
@@ -1183,7 +1183,7 @@ async def main():
         assert await p9.evaluate("document.activeElement.id") == "histQ"
         await cerca("zzz"); assert await p9.locator("#histB .empty").count() == 1
         MESI = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
-        old = await p9.evaluate("JSON.parse(localStorage.pg_dev_v1).meta.hist.map((h) => h.d).sort()[0]"); y, mm, dd = old.split("-")
+        old = await p9.evaluate("JSON.parse(localStorage.pg_dev_v1).meta.hist.filter((h) => !h.u).map((h) => h.d).sort()[0]"); y, mm, dd = old.split("-")
         await cerca(f"{MESI[int(mm) - 1]} {y}"); assert (await p9.locator("#hHcal").inner_text()).lower().startswith(f"{MESI[int(mm) - 1]} {y}"), "va al mese scritto"
         assert await p9.locator(".cal-d.has").count() == 1
         await cerca(f"{int(dd)} {MESI[int(mm) - 1]} {y}"); assert await p9.locator(".cal-d.on").get_attribute("data-id") == old and await p9.locator("#histB [data-act=c-hist]").count() == 1
@@ -1211,6 +1211,44 @@ async def main():
         await p9.click("[data-act=c-hist-stu]"); await p9.wait_for_timeout(500)
         assert await p9.locator(".hist-ch .chip").count() == 1 and len(await ids()) > 3
         assert await p9.locator("header .icon[data-help=back]").get_attribute("href") == f"#/coach/{who}/profilo"
+        # lezioni di prima aggiunte a mano (per ora solo ?dev): giorno, solo il mese, solo il nome
+        async def add(**kw):
+            for k, v in kw.items():
+                if k in ("k", "u"): await p9.click(f"#sheet label:has(input[name={k}][value='{v}'])")
+                elif k in ("who", "g", "mo", "yr", "m"): await p9.select_option(f"#sheet [name={k}]", v)
+                else: await p9.fill(f"#sheet [name={k}]", v)
+        H9 = lambda: p9.evaluate("JSON.parse(localStorage.pg_dev_v1).meta.hist")
+        before = await H9(); n0 = len(before); stu0 = str((await D9())["students"])
+        new_ = lambda now: [x for x in now if x["id"] not in {b["id"] for b in before}]
+        await p9.goto(B + f"#/coach/{who}/profilo"); await p9.wait_for_timeout(500)
+        await p9.click("[data-act=c-hist-add]"); await p9.wait_for_timeout(450)
+        assert await p9.input_value("#sheet [name=who]") == who, "dal profilo l'alunno è già scelto"
+        small = await p9.evaluate(MIN); assert not small, ("lezione già fatta", small)
+        await p9.click("#sheet .sheet-btns [type=submit]"); assert await p9.locator("#sheet .f-err").count() == 1 and len(await H9()) == n0, "senza data avvisa"
+        # ogni settimana per 3 volte, poi "aggiungi un'altra" con solo il mese
+        await add(date="2026-10-03", time="15:00", many="3"); await p9.click("#sheet [name=more]"); await p9.wait_for_timeout(500)
+        a = new_(await H9()); assert sorted(x["d"] for x in a) == ["2026-10-03", "2026-10-10", "2026-10-17"] and all(x["who"] == who and x["t"] == "15:00" and x["o"] == 1 for x in a), a
+        assert await p9.input_value("#sheet [name=who]") == who and await p9.input_value("#sheet [name=date]") == "", "resta l'alunno, non il giorno"
+        await add(u="m", mo="09", yr="2026", many="2"); await p9.click("#sheet .sheet-btns [type=submit]"); await p9.wait_for_timeout(500)
+        a = [x for x in new_(await H9()) if x.get("u") == "m"]; assert len(a) == 2 and all(x["d"] == "2026-09-01" and "t" not in x for x in a), a
+        # solo il nome, di chi non è nell'app; il testo non è interpretato come HTML
+        await p9.goto(B + "#/coach/storico"); await p9.wait_for_timeout(500); await p9.click(".fab"); await p9.wait_for_timeout(450)
+        await add(who="+"); await add(nm="Gaia <b>", u="x"); await p9.click("#sheet .sheet-btns [type=submit]"); await p9.wait_for_timeout(500)
+        g = next(x for x in await H9() if x.get("nm") == "Gaia <b>"); assert g["u"] == "x" and g["d"] and "who" not in g
+        assert await p9.locator("section:has(h2:text-is('Senza data'))").count() == 1 and "Gaia <b>" in await p9.locator("#histB").inner_text()
+        # il mese le conta, il calendario non segna un giorno a caso, la ricerca le trova
+        await cerca("settembre 2026"); assert await p9.locator(".cal-d.has").count() == 0 and "Giorno non indicato" in await p9.locator("#histB").inner_text()
+        assert await p9.locator("section:has(#hHrep) .mini b").all_inner_texts() == ["0", "2"]
+        await cerca("gaia"); assert await ids() == [g["id"]]
+        # modifica completa: ora si sa il giorno; già passato, mai futuro; doppione = chiede
+        await p9.click(f"[data-act=c-hist][data-id='{g['id']}']"); await p9.wait_for_timeout(450)
+        await add(u="d"); await p9.evaluate("document.querySelector('#sheet [name=date]').removeAttribute('max')"); await add(date="2090-01-01"); await p9.click("#sheet .sheet-btns [type=submit]")
+        assert await p9.locator("#sheet .f-err").count() == 1
+        await add(who=who, date="2026-10-03", time="15:00"); await p9.evaluate("window.__asks.length = 0"); await p9.click("#sheet .sheet-btns [type=submit]"); await p9.wait_for_timeout(700)
+        assert any("c'è già una lezione" in x for x in await p9.evaluate("window.__asks")), "avvisa del doppione"
+        x = next(x for x in await H9() if x["id"] == g["id"]); assert x["d"] == "2026-10-03" and x["who"] == who and "u" not in x and "nm" not in x, x
+        assert str((await D9())["students"]) == stu0, "niente nei documenti degli alunni"
+        d = await D9()
         # nuovo codice: lo storico lo segue; alunno eliminato: spariscono le sue lezioni, non quelle degli altri
         mine = len([x for x in d["meta"]["hist"] if x.get("who") == who]); tot = len(d["meta"]["hist"]); assert mine
         await p9.goto(B + f"#/coach/{who}/invito"); await p9.wait_for_timeout(400); await p9.click("[data-act=c-regen]"); await p9.wait_for_timeout(700)
@@ -1240,6 +1278,7 @@ async def main():
         assert [h["id"] for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist || []")] == ["tp"], "storico per tutti"
         assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist[0].t") == "18:00", "anche l'ora nello storico"
         await p8.goto(B + "#/coach/calendario"); await p8.wait_for_timeout(300); await p8.click(".hist-go"); await p8.wait_for_timeout(400)
+        assert await p8.locator("[data-act=c-hist-add]").count() == 0, "aggiunta a mano solo in sviluppo"
         await p8.fill("#histQ", "gennaio 2026"); await p8.wait_for_timeout(400); await p8.click(".cal-d.has"); await p8.click("[data-act=c-hist][data-id=tp]"); await p8.wait_for_timeout(400)
         await p8.fill("#sheet textarea[name=n]", "Prova"); await p8.click(".sheet-btns [type=submit]"); await p8.wait_for_timeout(500)
         assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist[0].n") == "Prova", "Storico per tutti"

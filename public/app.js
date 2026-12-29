@@ -920,7 +920,7 @@ function studentItems(s) {
 function kapRow(x) {
   const inner = `<span class="kap-t"><b>${esc(x.t.time || "–")}</b><small>${x.k === "t" && !x.t.dur ? "" : fmtMins(durOf(x.t))}</small></span>
     <span class="kap-x">${kpill(x.k)}<b>${esc(x.name)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}${x.t.note ? `<small class="note">${esc(x.t.note)}</small>` : ""}${x.hint ? `<small class="kap-hint">${icon("edit")} ${x.hint}</small>` : ""}</span>`;
-  return x.act ? `<li><button class="kap" data-act="${x.act}" data-id="${x.t.id}">${inner}<span class="sr">, ${fmtDay(x.t.date, true)}. Tocca per aprire</span>${icon("chevron", "chev")}</button></li>`
+  return x.act ? `<li><button class="kap" data-act="${x.act}" data-id="${x.t.id}">${inner}<span class="sr">, ${x.when || fmtDay(x.t.date, true)}. Tocca per aprire</span>${icon("chevron", "chev")}</button></li>`
     : `<li><div class="kap">${inner}<span class="sr">, ${fmtDay(x.t.date, true)}</span></div></li>`;
 }
 // giorni dopo il pass: una carta per giorno con le sue righe
@@ -1321,12 +1321,22 @@ function histItems() {
   return [...done, ...live].sort((a, b) => (b.d + (b.t || "")).localeCompare(a.d + (a.t || "")));
 }
 // di un alunno: le sue lezioni private e gli allenamenti del suo gruppo (o per tutti) da quando è nell'app
-const histIs = (s, h) => (h.k === "l" ? h.who === s.code : (!h.g || h.g === s.group) && h.d >= (s.createdAt ? localDate(new Date(s.createdAt)) : ""));
+// voci aggiunte a mano (o: 1), anche con quello che si ricorda: u "m" = solo il mese (d = primo del mese), "x" = senza data (d = NODATE),
+// nm = nome di chi non è nell'app. La data c'è sempre: le versioni prima della v72 scartano le voci che non l'hanno
+const NODATE = "1900-01-01";
+// (un allenamento aggiunto a mano vale anche se è di prima che l'alunno fosse nell'app)
+const histIs = (s, h) => (h.k === "l" ? h.who === s.code : (!h.g || h.g === s.group) && !!h.o || (!h.g || h.g === s.group) && h.d >= (s.createdAt ? localDate(new Date(s.createdAt)) : ""));
 const histOf = (s, list = histItems()) => list.filter((h) => histIs(s, h));
-const histName = (h) => (h.k === "l" ? (h.who ? nameOf(h.who) : "Lezione privata") : h.g ? groupName(S.meta, h.g) || h.gn || "Gruppo eliminato" : "Tutti");
-const histRow = (h) => ({ k: h.k, name: histName(h), act: "c-hist", det: h.p || "", hint: h.n ? "" : "Aggiungi una nota",
+const histName = (h) => (h.k === "l" ? (h.who ? nameOf(h.who) : h.nm || "Lezione privata") : h.g ? groupName(S.meta, h.g) || h.gn || "Gruppo eliminato" : "Tutti");
+const histRow = (h) => ({ k: h.k, name: histName(h), act: "c-hist", det: h.p || "", hint: h.n ? "" : "Aggiungi una nota", when: h.u ? histWhenOf(h) : "",
   t: { id: h.id, date: h.d, time: h.t || "", dur: h.m, note: h.n || "" } });
-const histCards = (list) => dayCards(list.map(histRow));
+const histWhenOf = (h) => (h.u === "x" ? "Senza data" : h.u === "m" ? cap(hName(h.d, { month: "long", year: "numeric" })) : cap(fmtDay(h.d, true)));
+// le voci senza giorno stanno insieme, in fondo
+function histCards(list) {
+  const u = list.filter((h) => h.u);
+  return dayCards(list.filter((h) => !h.u).map(histRow)) + (u.length ? `<div class="card kday"><p class="kday-h"><b>Giorno non indicato</b></p>
+    <ul class="kaps">${u.map(histRow).map(kapRow).join("")}</ul></div>` : "");
+}
 // filtri (S.hf, pannello «Filtri»): k tipo, who alunno, g gruppo, wd giorno della settimana (0 = lunedì), from/to date comprese, p luogo, n note ("si"/"no")
 const WD = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
 const wdOf = (d) => (parseDate(d).getDay() + 6) % 7;
@@ -1336,7 +1346,7 @@ function histWords(list, words) {
   if (!words.length) return list;
   const studs = words.map((w) => (w.length > 2 ? S.students.filter((s) => plain(s.name).includes(w)) : []));
   return list.filter((h) => {
-    const hay = plain([histName(h), h.p, h.n, h.x, WD[wdOf(h.d)], h.k === "l" ? "privata private lezione lezioni" : "allenamento allenamenti gruppo"].join(" "));
+    const hay = plain([histName(h), h.p, h.n, h.x, h.u ? "" : WD[wdOf(h.d)], h.k === "l" ? "privata private lezione lezioni" : "allenamento allenamenti gruppo"].join(" "));
     return words.every((w, i) => hay.includes(w) || (h.k === "t" && studs[i].some((s) => histIs(s, h))));
   });
 }
@@ -1344,7 +1354,7 @@ const histWhen = () => parseWhen(S.hq);
 function histFiltered() {
   const f = S.hf, s = f.who && findStudent(f.who);
   const list = histItems().filter((h) => (!f.k || h.k === f.k) && (!s || histIs(s, h)) && (!f.g || (h.k === "t" && (!h.g || h.g === f.g)))
-    && (!f.wd || wdOf(h.d) === Number(f.wd)) && (!f.from || h.d >= f.from) && (!f.to || h.d <= f.to) && (!f.p || h.p === f.p) && (!f.n || (f.n === "si") === !!h.n));
+    && (!f.wd || (!h.u && wdOf(h.d) === Number(f.wd))) && (!f.from || (h.u === "m" ? ym(h.d) >= ym(f.from) : h.d >= f.from)) && (!f.to || (h.u !== "x" && h.d <= f.to)) && (!f.p || h.p === f.p) && (!f.n || (f.n === "si") === !!h.n));
   return histWords(list, histWhen().rest.split(/[^a-z0-9]+/).filter((w) => w && !NOWORD.has(w)));
 }
 // la ricerca sposta il calendario: un mese apre Mese, un giorno lo seleziona, un anno o solo parole aprono l'Elenco
@@ -1401,7 +1411,7 @@ function histFilters() {
 }
 // toccando il titolo del calendario: tutti i mesi, dal più recente, o un giorno preciso
 function histJump() {
-  const all = histFiltered(), t0 = today(), y1 = Number(t0.slice(0, 4)), first = histItems().reduce((m, h) => (h.d < m ? h.d : m), t0), y0 = Number(first.slice(0, 4)), sp = histSpan();
+  const all = histFiltered(), t0 = today(), y1 = Number(t0.slice(0, 4)), first = histItems().reduce((m, h) => (h.u !== "x" && h.d < m ? h.d : m), t0), y0 = Number(first.slice(0, 4)), sp = histSpan();
   const cur = S.hv === "mese" ? ym(sp.from) : "", byM = {};
   all.forEach((h) => { byM[ym(h.d)] = (byM[ym(h.d)] || 0) + 1; });
   const years = Array.from({ length: Math.min(y1 - y0 + 1, 30) }, (_, k) => y1 - k);
@@ -1424,7 +1434,8 @@ function histSpan(p = S.hp || today(), v = S.hv) {
   const from = addDays(-((d.getDay() + 6) % 7), d);
   return { from, to: addDays(7, parseDate(from)) };
 }
-const inSpan = (list, { from, to }) => list.filter((h) => h.d >= from && h.d < to);
+// chi ha solo il mese conta nei mesi (e negli anni) interi, non in un giorno o in una settimana
+const inSpan = (list, { from, to }) => { const whole = from.endsWith("-01") && to.endsWith("-01"); return list.filter((h) => h.d >= from && h.d < to && (!h.u || whole)); };
 const sumMins = (list) => list.reduce((m, h) => m + (h.m || 0), 0);
 const hName = (d, o) => parseDate(d).toLocaleDateString("it-IT", o);
 // "21 – 27 dicembre", "28 dicembre – 3 gennaio"
@@ -1437,7 +1448,7 @@ function histCal(list, sp) {
   const t0 = today(), mese = S.hv === "mese", cells = [], a = parseDate(sp.from), pad = mese ? (a.getDay() + 6) % 7 : 0;
   for (let i = pad; i > 0; i--) cells.push(`<span class="cal-o" aria-hidden="true">${parseDate(addDays(-i, a)).getDate()}</span>`);
   for (let ds = sp.from; ds < sp.to; ds = addDays(1, parseDate(ds))) {
-    const x = list.filter((h) => h.d === ds), nT = x.filter((h) => h.k === "t").length, nL = x.length - nT, on = ds === S.hd;
+    const x = list.filter((h) => h.d === ds && !h.u), nT = x.filter((h) => h.k === "t").length, nL = x.length - nT, on = ds === S.hd;
     const say = [nT && plural(nT, "allenamento", "allenamenti"), nL && plural(nL, "lezione privata", "lezioni private")].filter(Boolean).join(", ") || "niente";
     cells.push(`<button type="button" class="cal-d${on ? " on" : ""}${ds === t0 ? " today" : ""}${x.length ? " has" : ""}${cells.length % 7 > 4 ? " wk" : ""}" data-act="c-hist-day" data-id="${ds}"
       aria-pressed="${on}" aria-label="${fmtDay(ds, true)}: ${say}"${ds > t0 ? " disabled" : ""}><b>${parseDate(ds).getDate()}</b><span class="mks" aria-hidden="true">${nT ? mk("tr") : ""}${nL ? mk("les") : ""}</span></button>`);
@@ -1457,10 +1468,10 @@ function histCal(list, sp) {
 // sotto il calendario: il giorno toccato, o tutta la settimana
 function histDay(list) {
   const kaps = (l) => `<ul class="kaps">${l.map(histRow).map(kapRow).join("")}</ul>`;
-  if (S.hd) { const l = list.filter((h) => h.d === S.hd);
+  if (S.hd) { const l = list.filter((h) => h.d === S.hd && !h.u);
     return sect("hHday", cap(fmtDay(S.hd, true)), l.length ? kaps(l) : `<p class="kday-mini">Niente in questo giorno.</p>`, "", "card kdayc"); }
   if (!list.length) return "";
-  return S.hv === "mese" ? `<p class="hist-tip">Tocca un giorno per vedere cosa avete fatto.</p>` : sect("hHday", "Cosa avete fatto", histCards(list), "", "kel");
+  return S.hv === "mese" ? `${list.some((h) => !h.u) ? `<p class="hist-tip">Tocca un giorno per vedere cosa avete fatto.</p>` : ""}${list.some((h) => h.u) ? sect("hHmonth", "In questo mese", histCards(list.filter((h) => h.u)), "", "kel") : ""}` : sect("hHday", "Cosa avete fatto", histCards(list), "", "kel");
 }
 // resoconto del periodo: ore, quanti allenamenti e lezioni, settimane del mese, con chi
 function histReport(all, list, sp) {
@@ -1470,14 +1481,15 @@ function histReport(all, list, sp) {
   if (!list.length) return sect("hHrep", title, `<p class="muted">Nessun allenamento e nessuna lezione.</p>${old}`);
   const tile = (k, l, one, many) => `<li><b>${l.length}</b><span>${l.length === 1 ? one : many}${l.length ? ` · ${fmtHM(sumMins(l))}` : ""}</span></li>`;
   const by = new Map();
-  for (const h of list) { const key = h.k + (h.k === "l" ? h.who || "" : h.g || ""), x = by.get(key) || { h, l: [] }; x.l.push(h); by.set(key, x); }
-  const who = [...by.values()].map(({ h, l }) => [esc(h.k === "l" && !h.who ? "Alunno non indicato" : h.k === "t" && !h.g ? "Tutti gli alunni" : histName(h)), sumMins(l),
+  for (const h of list) { const key = h.k + (h.k === "l" ? h.who || plain(h.nm) : h.g || ""), x = by.get(key) || { h, l: [] }; x.l.push(h); by.set(key, x); }
+  const who = [...by.values()].map(({ h, l }) => [esc(h.k === "l" && !h.who && !h.nm ? "Alunno non indicato" : h.k === "t" && !h.g ? "Tutti gli alunni" : histName(h)), sumMins(l),
     h.k === "l" ? plural(l.length, "lezione privata", "lezioni private") : plural(l.length, "allenamento", "allenamenti"), fmtHM(sumMins(l))]).sort((a, b) => b[1] - a[1]);
   const weeks = [];
   if (mese) for (let a = sp.from; a < sp.to && a <= today();) {
     const w = histSpan(a, "settimana"), to = w.to < sp.to ? w.to : sp.to, l = inSpan(list, { from: a, to });
     weeks.push([spanName({ from: a, to }), sumMins(l), "", l.length ? fmtHM(sumMins(l)) : "–"]); a = to;
   }
+  const loose = list.filter((h) => h.u); if (weeks.length && loose.length) weeks.push(["Giorno non indicato", sumMins(loose), "", fmtHM(sumMins(loose))]);
   const mx = (x) => Math.max(1, ...x.map((y) => y[1]));
   return `${sect("hHrep", title, `<p class="hist-tot"><b>${fmtHM(tot)}</b> in tutto</p>
       <div class="minis"><ul class="mini two-t">${tile("t", list.filter((h) => h.k === "t"), "allenamento", "allenamenti")}${tile("l", list.filter((h) => h.k === "l"), "lezione privata", "lezioni private")}</ul></div>${old}`)}
@@ -1492,7 +1504,7 @@ function histBody() {
   if (S.hv === "elenco") return top + histList();
   const all = histFiltered(), sp = histSpan(), list = inSpan(all, sp);
   // niente qui ma qualcosa altrove: un tocco porta lì
-  const near = !list.length && all.length ? (all.find((h) => h.d < sp.from) || all[all.length - 1]).d : "";
+  const dated = all.filter((h) => h.u !== "x"), near = !list.length && dated.length ? (dated.find((h) => h.d < sp.from) || dated[dated.length - 1]).d : "";
   const jump = near ? `<button type="button" class="btn ghost wide hist-near" data-act="c-hist-near" data-id="${near}">${icon("clock")} Vai a ${hName(near, { day: "numeric", month: "long", year: "numeric" })}</button>` : "";
   return `${top}${histCal(list, sp)}${jump}${histDay(list)}${histReport(all, list, sp)}`;
 }
@@ -1501,10 +1513,10 @@ function histList() {
   const nT = list.filter((h) => h.k === "t").length, nL = list.length - nT;
   if (!list.length) return `<div class="card">${empty("clock", some0 ? "Non ho trovato niente" : "Lo storico è ancora vuoto",
     some0 ? "Prova a cambiare la ricerca o a togliere un filtro." : "Allenamenti e lezioni private compaiono qui da soli, appena iniziano.")}</div>`;
-  const some = list.slice(0, S.hMax), months = [...new Set(some.map((h) => ym(h.d)))];
+  const some = list.slice(0, S.hMax), months = [...new Set(some.map((h) => ym(h.d)))], none = ym(NODATE);
   return `<p class="hist-sum" role="status">${[nT && plural(nT, "allenamento", "allenamenti"), nL && plural(nL, "lezione privata", "lezioni private"),
       fmtHM(sumMins(list))].filter(Boolean).join(" · ")}</p>
-    <div data-help="hlist">${months.map((m) => sect(`hM${m.replace("-", "")}`, cap(parseDate(`${m}-01`).toLocaleDateString("it-IT", { month: "long", year: "numeric" })),
+    <div data-help="hlist">${months.map((m) => sect(`hM${m.replace("-", "")}`, m === none ? "Senza data" : cap(hName(`${m}-01`, { month: "long", year: "numeric" })),
       histCards(some.filter((h) => ym(h.d) === m)), "", "kel")).join("")}</div>
     ${list.length > some.length ? `<button class="btn ghost wide" data-act="c-hist-more">Mostra i precedenti</button>` : ""}`;
 }
@@ -1524,7 +1536,7 @@ function renderHistory() {
     <input type="search" id="histQ" value="${esc(S.hq)}" placeholder="Es. settembre 2026" autocomplete="off" enterkeyhint="search"></div>
     <button type="button" class="btn ghost" data-act="c-hist-filters" data-help="hfilter">Filtri</button></div>
   <div id="histB">${histBody()}</div>
-  ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+  ${bnav("calendario", S.metaErr ? "" : be.dev ? fab("c-hist-add", "Aggiungi una lezione già fatta") : fab("c-new-appt", "Nuovo appuntamento"))}`);
   const q = document.getElementById("histQ");
   q.oninput = () => { clearTimeout(histT); histT = setTimeout(() => { histSearch(q.value); histRedraw(); }, 250); };
   q.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(histT); histSearch(q.value); histRedraw(); q.blur(); } }; // chiude la tastiera
@@ -1543,6 +1555,7 @@ function histRedraw(el) {
 // un appuntamento fatto: la nota, con chi era (se manca) e «Togli» se poi non si è fatto
 function histSheet(h) {
   if (!h) return;
+  if (h.o) return histForm(h);
   const saved = (S.meta.hist || []).some((x) => x.id === h.id), l = h.k === "l";
   openSheet({ title: l ? "Lezione privata" : "Allenamento", body: `
     <p class="hist-w"><b>${esc(histName(h) === "Lezione privata" ? "Alunno da indicare" : histName(h))}</b><span>${[cap(fmtDay(h.d, true)), h.t, fmtHM(h.m || 60), h.p].filter(Boolean).map(esc).join(" · ")}</span>
@@ -1566,13 +1579,85 @@ function histSheet(h) {
     ok(ch.n ? "Nota salvata" : "Salvato");
   } });
 }
+// una lezione o un allenamento di prima, scritto a mano: basta sapere con chi. h = voce da modificare, pre = scelte già fatte
+function histForm(h, pre = {}) {
+  const v = h || pre, t0 = today(), when = v.u || "d", l0 = v.k !== "t", month = v.u === "m" ? ym(v.d) : "";
+  const opt = (a, b, cur) => `<option value="${esc(a)}" ${String(cur ?? "") === String(a) ? "selected" : ""}>${esc(b)}</option>`;
+  const y1 = Number(t0.slice(0, 4)), yCur = month ? Number(month.slice(0, 4)) : Number((v.d && !v.u ? v.d : t0).slice(0, 4));
+  const years = Array.from({ length: Math.max(15, y1 - yCur + 1) }, (_, k) => y1 - k), mCur = month ? month.slice(5) : t0.slice(5, 7);
+  const durs = [...new Set([30, 45, 60, 90, 120, ...(v.m ? [v.m] : [])])].sort((a, b) => a - b);
+  const seg = (name, legend, items, cur) => `<fieldset class="seg"><legend>${legend}</legend><div class="seg-opts">${items.map(([a, b]) =>
+    `<label class="seg-opt"><input type="radio" name="${name}" value="${a}" ${cur === a ? "checked" : ""}><span>${b}</span></label>`).join("")}</div></fieldset>`;
+  const f = openSheet({ title: h ? (l0 ? "Lezione privata" : "Allenamento") : "Lezione già fatta", body: `
+    ${seg("k", "Che cosa", [["l", "Privata"], ["t", "Allenamento"]], l0 ? "l" : "t")}
+    <fieldset class="kf" data-if="l"><label>Con chi<select name="who">${opt("", "Scegli l'alunno", v.nm ? "+" : v.who)}${S.students.map((s) => opt(s.code, s.name, v.nm ? "+" : v.who)).join("")}${opt("+", "Un altro nome…", v.nm ? "+" : v.who)}</select></label>
+      <fieldset class="kf" data-if="+"><label>Nome<input name="nm" maxlength="40" value="${esc(v.nm)}" placeholder="Soprannome" autocomplete="off"></label></fieldset></fieldset>
+    <fieldset class="kf" data-if="t"><label>Per chi<select name="g">${opt("", "Tutti gli alunni", v.g)}${S.meta.groups.map((g) => opt(g.id, g.name, v.g)).join("")}${v.g && !validGroup(v.g) ? opt(v.g, v.gn || "Gruppo eliminato", v.g) : ""}</select></label></fieldset>
+    ${seg("u", "Quando", [["d", "Il giorno"], ["m", "Solo il mese"], ["x", "Non ricordo"]], when)}
+    <fieldset class="kf" data-if="d"><div class="two"><label>Data<input type="date" name="date" max="${t0}" value="${v.d && !v.u ? v.d : ""}"></label>
+      <label>Ora (facoltativa)<input type="time" name="time" value="${esc(v.t)}"></label></div></fieldset>
+    <fieldset class="kf" data-if="m"><div class="two"><label>Mese<select name="mo">${Array.from({ length: 12 }, (_, i) => { const m = String(i + 1).padStart(2, "0"); return opt(m, cap(hName(`2026-${m}-01`, { month: "long" })), mCur); }).join("")}</select></label>
+      <label>Anno<select name="yr">${years.map((y) => opt(y, y, yCur)).join("")}</select></label></div></fieldset>
+    ${h ? "" : `<label>Quante volte<input type="number" name="many" inputmode="numeric" min="1" max="40" value="1" aria-describedby="manyHelp"></label>
+      <p class="muted small" id="manyHelp"></p>`}
+    <label>Durata<select name="m">${durs.map((m) => opt(m, fmtMins(m), v.m || (l0 ? 30 : 60))).join("")}</select></label>
+    <details class="more"${v.n || v.p ? " open" : ""}><summary>Luogo e nota</summary>
+      <label>Luogo (facoltativo)<input name="p" maxlength="60" value="${esc(v.p)}" placeholder="Es. Palaghiaccio"></label>
+      <label>Cosa avete fatto (facoltativo)<textarea name="n" rows="3" maxlength="500">${esc(h && h.n)}</textarea></label>
+      <p class="muted small">La nota la vedi solo tu.</p></details>
+    ${sheetBtns("Salva")}
+    ${h ? delBtn("Togli dallo storico") : `<button type="submit" name="more" value="1" class="btn ghost wide">${icon("plus")} Salva e aggiungi un'altra</button>`}`,
+  onSubmit: async (fd, sub) => {
+    if (sub && sub.name === "del") {
+      if (!(await ask("Togliere questa voce dallo storico? Si perde anche la nota."))) return false;
+      await saveMeta({ ...S.meta, hist: (S.meta.hist || []).filter((x) => x.id !== h.id) });
+      return gone("Tolto dallo storico");
+    }
+    const k = fd.get("k"), u = fd.get("u"), who = fd.get("who") || "", nm = (fd.get("nm") || "").trim().replace(/\s+/g, " "), g = fd.get("g") || "";
+    if (k === "l" && !who) return bad("who", "Scegli con chi era la lezione.");
+    if (k === "l" && who === "+" && !nm) return bad("nm", "Scrivi il nome.");
+    const d = u === "x" ? NODATE : u === "m" ? `${fd.get("yr")}-${fd.get("mo")}-01` : fd.get("date"), field = u === "m" ? "mo" : "date";
+    if (!parseDate(d)) return bad("date", "Scegli la data, oppure «Solo il mese» o «Non ricordo».");
+    if (d > t0) return bad(field, u === "m" ? "Questo mese deve ancora arrivare." : "Scegli un giorno già passato.");
+    const many = h ? 1 : Number(fd.get("many"));
+    if (!Number.isInteger(many) || many < 1 || many > 40) return bad("many", "Scrivi un numero da 1 a 40.");
+    // solo i campi che servono; il gruppo tiene anche il nome, così resta se poi si elimina
+    const base = { k, m: Number(fd.get("m")) || 0, o: 1, ...(k === "t" ? { g } : {}) }, gn = groupName(S.meta, g) || (h && h.g === g ? h.gn : "");
+    for (const [a, b] of Object.entries({ u: u === "d" ? "" : u, t: u === "d" ? fd.get("time") : "", p: fd.get("p").trim(), n: fd.get("n").trim(),
+      who: k === "l" && who !== "+" ? who : "", nm: k === "l" && who === "+" ? nm : "", gn: k === "t" ? gn : "" })) if (b) base[a] = b;
+    const d0 = parseDate(d), days = Array.from({ length: many }, (_, i) => (u === "d" ? addDays(7 * i, d0) : d));
+    if (days[many - 1] > t0) return bad("many", `Da quel giorno a oggi ci stanno ${plural(days.filter((x) => x <= t0).length, "volta", "volte")}, una a settimana.`);
+    // la stessa persona (o gruppo) nello stesso giorno: forse c'è già
+    const same = (x) => x.k === k && (k === "l" ? (x.who || "") === (base.who || "") && plain(x.nm) === plain(base.nm) : (x.g || "") === g);
+    const dup = u === "d" && histItems().find((x) => !x.u && (!h || x.id !== h.id) && days.includes(x.d) && same(x) && (!x.t || !base.t || x.t === base.t));
+    if (dup && !(await ask(`${histWhenOf(dup)}${dup.t ? ` alle ${dup.t}` : ""} c'è già ${k === "l" ? `una lezione con ${histName(dup)}` : `un allenamento: ${histName(dup)}`}. Aggiungere lo stesso?`))) return false;
+    const hist = S.meta.hist || [];
+    await saveMeta({ ...S.meta, hist: h ? hist.map((x) => (x.id === h.id ? { id: h.id, d, ...base } : x)) : [...hist, ...days.map((x) => ({ id: newId(), d: x, ...base }))] });
+    ok(h ? "Modifiche salvate" : many === 1 ? "Aggiunta allo storico" : `${many} voci aggiunte allo storico`);
+    if (sub && sub.name === "more") { histForm(null, { ...base, d, n: "", ...(u === "d" ? { d: "" } : {}) }); return false; } // resta tutto tranne giorno e nota
+    // si va a vedere dove è finita
+    if (!h && S.page === "c-storico") { histDropDate(); S.hd = ""; if (u === "x") { S.hv = "elenco"; S.hMax = Infinity; } else { S.hp = d; if (S.hv === "settimana" && u === "m") S.hv = "mese"; if (u === "d" && S.hv === "mese") S.hd = d; } histRedraw(); }
+  } });
+  let durSet = !!v.m;
+  const sync = (e) => {
+    const x = f.elements, on = new Set([x.k.value, x.u.value, ...(x.k.value === "l" ? [x.who.value] : [])]);
+    f.querySelectorAll("[data-if]").forEach((y) => { y.hidden = y.disabled = !on.has(y.dataset.if); });
+    if (e && e.target.name === "m") durSet = true;
+    if (e && e.target.name === "k" && !durSet) x.m.value = x.k.value === "l" ? "30" : "60";
+    if (e && e.target.name === "who" && x.who.value === "+") x.nm.focus();
+    const help = f.querySelector("#manyHelp");
+    if (help) help.textContent = x.u.value === "d" ? "Più di una: si aggiungono una a settimana, dal giorno scelto in poi." : x.u.value === "m" ? "Quante ne avete fatte in quel mese." : "Quante ne ricordi in tutto.";
+  };
+  f.addEventListener("change", sync); sync();
+}
 // nel profilo dell'alunno: le ultime volte, con le note
 function histBox(s) {
   if (S.metaErr) return "";
   const list = histOf(s);
-  return sect("hFatte", "Lezioni fatte", list.length ? `${histCards(list.slice(0, 3))}
+  return sect("hFatte", "Lezioni fatte", `${list.length ? `${histCards(list.slice(0, 3))}
     ${list.length > 3 ? `<button class="btn ghost wide hist-go" data-act="c-hist-stu" data-code="${s.code}">${icon("clock")} Vedi tutte (${list.length})</button>` : ""}`
-    : `<p class="card muted">Qui troverai le lezioni e gli allenamenti fatti, con le tue note.</p>`, "", "kel");
+    : `<p class="card muted">Qui troverai le lezioni e gli allenamenti fatti, con le tue note.</p>`}
+    ${be.dev ? `<button class="btn ghost wide hist-go" data-act="c-hist-add" data-code="${s.code}">${icon("plus")} Aggiungi una lezione già fatta</button>` : ""}`, "", "kel");
 }
 
 // ---------------------------------------------------------- Statistiche (nuova versione)
@@ -2242,6 +2327,7 @@ const ACTIONS = {
     histDropDate();
     S.hp = n < 0 ? addDays(-1, parseDate(sp.from)) : sp.to; S.hd = ""; S.hSlide = n; histRedraw(el);
   },
+  "c-hist-add"(el) { histForm(null, el.dataset.code ? { who: el.dataset.code } : { who: S.hf.who || "", k: S.hf.k || (S.hf.g ? "t" : "l"), g: S.hf.g || "", d: S.hd || "" }); },
   "c-hist-more"() { S.hMax += HIST_STEP; histRedraw(); },
   "c-hist-stu"(el) { S.hBack = el.dataset.code; S.hf = { who: el.dataset.code }; S.hq = ""; S.hv = "elenco"; go("#/coach/storico"); },
   "c-edit-slot"(el) { slotSheet(S.meta.slots.find((t) => t.id === el.dataset.id)); },

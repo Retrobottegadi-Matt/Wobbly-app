@@ -98,3 +98,4 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
 - Lo storico conta i dati veri da quando la v67 è online.
 - Gli allenamenti non hanno ancora una durata: valgono 60 minuti. Nella Fase 5 si aggiunge il campo «Durata» anche agli allenamenti.
 - ✅ Storico (per tutti dalla v71, 30/12): ricerca, filtri, calendario, resoconto di settimana e mese, note dell'allenatrice, sezione nel profilo dell'alunno. Presenze: solo se richieste.
+- 🔧 Lezioni vecchie aggiunte a mano nello Storico (v72, solo `?dev`): da provare, poi per tutti.

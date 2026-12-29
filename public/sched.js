@@ -30,10 +30,10 @@ export function normMeta(m) {
 }
 // riassunto degli appuntamenti già passati, prima che vengano cancellati: data, tipo, minuti
 // (e gruppo per gli allenamenti). Le lezioni contano solo se prenotate.
-// full (per ora solo in modalità sviluppo, pagina Storico): anche ora (t), luogo (p), avviso agli alunni (x), nome del gruppo (gn),
+// Per la pagina Storico anche ora (t), luogo (p), avviso agli alunni (x), nome del gruppo (gn),
 // alunno della lezione (who) e nota dell'allenatrice (n). Sta tutto in meta/coach, che gli alunni non possono leggere.
-export function pastLog(meta, before = localDate(), full = false) {
-  const more = (t, o) => (full ? Object.fromEntries(Object.entries({ t: t.time, p: t.place, x: t.note, n: t.n, ...o }).filter(([, v]) => v)) : {});
+export function pastLog(meta, before = localDate()) {
+  const more = (t, o) => Object.fromEntries(Object.entries({ t: t.time, p: t.place, x: t.note, n: t.n, ...o }).filter(([, v]) => v));
   return [
     ...meta.trainings.filter((t) => t.date < before).map((t) => ({ id: t.id, d: t.date, k: "t", m: t.dur || 60, g: t.group || "", ...more(t, { gn: groupName(meta, t.group) }) })),
     ...meta.slots.filter((t) => t.date < before && t.who).map((t) => ({ id: t.id, d: t.date, k: "l", m: t.dur || 60, ...more(t, { who: t.who }) })),

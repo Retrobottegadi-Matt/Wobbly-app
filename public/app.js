@@ -777,7 +777,7 @@ function renderCoach(view, tab) {
   if (view === "alunni") return renderCoachList();
   if (view === "calendario") return renderCoachMonth();
   if (view === "statistiche") return renderCoachStats();
-  if (view === "storico" && be.dev) return renderHistory(); // storico: per ora solo in modalità sviluppo
+  if (view === "storico") return renderHistory();
   return renderCoachHome();
 }
 // nuova versione: allenamenti e lezioni dei giorni passati si cancellano da soli, una volta per sessione,
@@ -1305,11 +1305,11 @@ function renderCoachMonth() {
   ${box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
     <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : ""}
   ${view}${body}
-  ${be.dev && !S.metaErr ? `<a class="btn ghost wide hist-go" href="#/coach/storico" data-help="storico">${icon("clock")} Storico di allenamenti e lezioni</a>` : ""}
+  ${!S.metaErr ? `<a class="btn ghost wide hist-go" href="#/coach/storico" data-help="storico">${icon("clock")} Storico di allenamenti e lezioni</a>` : ""}
   ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
 }
 
-// ---------------------------------------------------------- Storico (solo modalità sviluppo per ora)
+// ---------------------------------------------------------- Storico (per tutti dal 30/12)
 // Allenamenti e lezioni già fatti, con una nota su cosa si è fatto (la vede solo l'allenatrice: sta in meta/coach).
 // Quelli di oggi già iniziati sono ancora in trainings/slots: compaiono subito, la nota (n) li segue poi nello storico.
 const HIST_STEP = 40;
@@ -1317,7 +1317,7 @@ const HIST_STEP = 40;
 const fmtHM = (m) => (m % 60 ? `${m > 60 ? `${Math.floor(m / 60)}\u00a0h\u00a0` : ""}${m % 60}\u00a0min` : m === 60 ? "1\u00a0ora" : `${m / 60}\u00a0ore`);
 function histItems() {
   const now = Date.now(), t0 = today(), done = S.meta.hist || [], have = new Set(done.map((h) => h.id));
-  const live = pastLog(S.meta, addDays(1), true).filter((h) => !have.has(h.id) && (h.d < t0 || startOf({ date: h.d, time: h.t }) <= now));
+  const live = pastLog(S.meta, addDays(1)).filter((h) => !have.has(h.id) && (h.d < t0 || startOf({ date: h.d, time: h.t }) <= now));
   return [...done, ...live].sort((a, b) => (b.d + (b.t || "")).localeCompare(a.d + (a.t || "")));
 }
 // di un alunno: le sue lezioni private e gli allenamenti del suo gruppo (o per tutti) da quando è nell'app
@@ -1568,7 +1568,7 @@ function histSheet(h) {
 }
 // nel profilo dell'alunno: le ultime volte, con le note
 function histBox(s) {
-  if (!be.dev || S.metaErr) return "";
+  if (S.metaErr) return "";
   const list = histOf(s);
   return sect("hFatte", "Lezioni fatte", list.length ? `${histCards(list.slice(0, 3))}
     ${list.length > 3 ? `<button class="btn ghost wide hist-go" data-act="c-hist-stu" data-code="${s.code}">${icon("clock")} Vedi tutte (${list.length})</button>` : ""}`
@@ -2400,7 +2400,7 @@ async function syncSched(meta, extra = {}, withMeta = false) {
 }
 async function saveMeta(meta, extra) {
   // prima di cancellare i giorni passati se ne tiene il riassunto (storico per le statistiche)
-  const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today(), be.dev).filter((h) => !have.has(h.id));
+  const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today()).filter((h) => !have.has(h.id));
   if (add.length) meta = { ...meta, hist: [...(meta.hist || []), ...add] };
   meta = { ...meta, slots: pruneOld(meta.slots || []), trainings: pruneOld(meta.trainings || []) };
   S.meta = meta;

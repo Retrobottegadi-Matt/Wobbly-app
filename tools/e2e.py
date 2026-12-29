@@ -1086,7 +1086,12 @@ async def main():
             await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); await p7.wait_for_timeout(350)
         top = lambda: p7.evaluate("document.querySelector('#app').getBoundingClientRect().top")
         await p7.goto(B + "?dev#/coach"); await p7.wait_for_timeout(800)
-        await swipe(500, -300); y0 = await top(); assert y0 < -200, ("a pannello chiuso la pagina scorre", y0)
+        await swipe(500, -300); y0 = await top()
+        for _ in range(20): # fine dell'inerzia: due misure uguali di fila
+            await p7.wait_for_timeout(150); y1 = await top()
+            if y1 == y0: break
+            y0 = y1
+        assert y0 < -200, ("a pannello chiuso la pagina scorre", y0)
         await p7.click("[data-act=c-new-appt]"); await p7.wait_for_timeout(500)
         await p7.evaluate("document.querySelectorAll('.sheet-panel details').forEach((d) => { d.open = true; })")
         await swipe(20, 250); await swipe(500, -300); await swipe(500, -300)
@@ -1098,7 +1103,7 @@ async def main():
         await swipe(300, 200); assert await top() > y0 + 50, "chiuso il pannello la pagina scorre di nuovo"
         await ctx7.close()
 
-        # ===== Storico (solo modalità sviluppo)
+        # ===== Storico
         ctx9 = await b.new_context(viewport={"width": 375, "height": 667}, service_workers="block")
         await ctx9.add_init_script(ASK); await ctx9.add_init_script(INTRO0)
         p9 = await ctx9.new_page(); p9.on("pageerror", lambda e: errs.append(str(e)))
@@ -1233,9 +1238,11 @@ async def main():
         await p8.reload(); await p8.wait_for_timeout(700)
         if await p8.locator("[data-act=c-demo]").count(): await p8.click("[data-act=c-demo]"); await p8.wait_for_timeout(500)
         assert [h["id"] for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist || []")] == ["tp"], "storico per tutti"
-        assert await p8.evaluate("Object.keys(JSON.parse(localStorage.pg_demo_v1).meta.hist[0]).sort().join()") == "d,g,id,k,m", "fuori da dev niente dettagli"
-        await p8.goto(B + "#/coach/calendario"); await p8.wait_for_timeout(300); assert await p8.locator(".hist-go").count() == 0
-        await p8.goto(B + "#/coach/storico"); await p8.wait_for_timeout(300); assert await p8.locator("#histQ").count() == 0, "pagina Storico solo in sviluppo"
+        assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist[0].t") == "18:00", "anche l'ora nello storico"
+        await p8.goto(B + "#/coach/calendario"); await p8.wait_for_timeout(300); await p8.click(".hist-go"); await p8.wait_for_timeout(400)
+        await p8.fill("#histQ", "gennaio 2026"); await p8.wait_for_timeout(400); await p8.click(".cal-d.has"); await p8.click("[data-act=c-hist][data-id=tp]"); await p8.wait_for_timeout(400)
+        await p8.fill("#sheet textarea[name=n]", "Prova"); await p8.click(".sheet-btns [type=submit]"); await p8.wait_for_timeout(500)
+        assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist[0].n") == "Prova", "Storico per tutti"
         await p8.goto(B + "#/coach/alunni"); await p8.wait_for_timeout(300)
         await p8.click("[data-act=c-new]"); await p8.fill("input[name=name]", "Prova"); await p8.click(".sheet-btns .btn[type=submit]"); await p8.wait_for_timeout(500)
         code = await p8.evaluate("Object.entries(JSON.parse(localStorage.pg_demo_v1).students).find(([, s]) => s.name === 'Prova')[0]")

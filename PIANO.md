@@ -97,4 +97,4 @@ Le date sono una stima: contano l'ordine e le conferme di Matt, non i giorni.
   - storico: allenamenti e lezioni prenotate passati salvati in `meta.hist` prima della cancellazione.
 - Lo storico conta i dati veri da quando la v67 è online.
 - Gli allenamenti non hanno ancora una durata: valgono 60 minuti. Nella Fase 5 si aggiunge il campo «Durata» anche agli allenamenti.
-- 🔧 Storico (29/12, v70, solo `?dev`): ricerca, filtri, calendario, resoconto di settimana e mese, elenco con allenamenti e lezioni fatti, note dell'allenatrice, sezione nel profilo dell'alunno. Da fare: prova di Matt e dell'allenatrice, poi passaggio a tutti. Presenze: solo se richieste.
+- ✅ Storico (per tutti dalla v71, 30/12): ricerca, filtri, calendario, resoconto di settimana e mese, note dell'allenatrice, sezione nel profilo dell'alunno. Presenze: solo se richieste.

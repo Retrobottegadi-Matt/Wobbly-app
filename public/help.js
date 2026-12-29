@@ -64,7 +64,7 @@ export const HELP = {
     ["hhweeks", "chart", "Settimana per settimana", "Le ore di ogni settimana del mese."],
     ["hhwho", "users", "Con chi", "Quante ore con ogni gruppo e con ogni alunno delle lezioni private."],
     ["hlist", "clock", "Allenamenti e lezioni fatti", "Dal più recente, divisi per mese. Ci finiscono da soli. Tocca una riga per scrivere cosa avete fatto, o per toglierla se poi non si è fatta. Le note le vedi solo tu."],
-    ["fab", "plus", "Pulsante +", "Aggiunge una lezione o un allenamento."],
+    ["fab", "plus", "Pulsante +", "Aggiunge una lezione o un allenamento già fatto, anche di prima che usassi l'app. Basta il nome."],
     NAV_C, HELP_B,
   ],
   "c-stu-profilo": [

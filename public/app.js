@@ -1536,7 +1536,7 @@ function renderHistory() {
     <input type="search" id="histQ" value="${esc(S.hq)}" placeholder="Es. settembre 2026" autocomplete="off" enterkeyhint="search"></div>
     <button type="button" class="btn ghost" data-act="c-hist-filters" data-help="hfilter">Filtri</button></div>
   <div id="histB">${histBody()}</div>
-  ${bnav("calendario", S.metaErr ? "" : be.dev ? fab("c-hist-add", "Aggiungi una lezione già fatta") : fab("c-new-appt", "Nuovo appuntamento"))}`);
+  ${bnav("calendario", S.metaErr ? "" : fab("c-hist-add", "Aggiungi una lezione già fatta"))}`);
   const q = document.getElementById("histQ");
   q.oninput = () => { clearTimeout(histT); histT = setTimeout(() => { histSearch(q.value); histRedraw(); }, 250); };
   q.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(histT); histSearch(q.value); histRedraw(); q.blur(); } }; // chiude la tastiera
@@ -1657,7 +1657,7 @@ function histBox(s) {
   return sect("hFatte", "Lezioni fatte", `${list.length ? `${histCards(list.slice(0, 3))}
     ${list.length > 3 ? `<button class="btn ghost wide hist-go" data-act="c-hist-stu" data-code="${s.code}">${icon("clock")} Vedi tutte (${list.length})</button>` : ""}`
     : `<p class="card muted">Qui troverai le lezioni e gli allenamenti fatti, con le tue note.</p>`}
-    ${be.dev ? `<button class="btn ghost wide hist-go" data-act="c-hist-add" data-code="${s.code}">${icon("plus")} Aggiungi una lezione già fatta</button>` : ""}`, "", "kel");
+    <button class="btn ghost wide hist-go" data-act="c-hist-add" data-code="${s.code}">${icon("plus")} Aggiungi una lezione già fatta</button>`, "", "kel");
 }
 
 // ---------------------------------------------------------- Statistiche (nuova versione)

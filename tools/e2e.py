@@ -413,6 +413,8 @@ async def main():
         # schermate e pannelli della v11 con testo molto grande
         await pg.goto(B + "#/coach/statistiche"); await pg.wait_for_timeout(400); await reflow("statistiche")
         await pg.goto(B + "#/coach/storico"); await pg.wait_for_timeout(400); await reflow("storico")
+        await pg.click("[data-act=c-hist-view][data-id=settimana]"); await pg.wait_for_timeout(200); await reflow("storico settimana")
+        await pg.click("[data-act=c-hist-view][data-id=elenco]"); await pg.wait_for_timeout(200); await reflow("storico elenco")
         await pg.goto(B + "#/coach/calendario"); await pg.wait_for_timeout(300)
         await pg.click("[data-act=c-cal-view][data-id=elenco]"); await pg.wait_for_timeout(300); await reflow("calendario elenco")
         await pg.click("[data-act=c-cal-view][data-id=mese]"); await pg.wait_for_timeout(200)
@@ -1110,6 +1112,29 @@ async def main():
         await p9.reload(); await p9.wait_for_timeout(700)
         await p9.click(".hist-go"); await p9.wait_for_timeout(500)
         assert p9.url.endswith("#/coach/storico") and await p9.locator("h1").inner_text() == "Storico"
+        # calendario: mese aperto, il giorno toccato mostra le sue righe, toccato di nuovo si chiude
+        small = await p9.evaluate(MIN); assert not small, ("storico mese", small)
+        assert await p9.locator("[data-act=c-hist]").count() == 0
+        await p9.click(".cal-d.today"); await p9.wait_for_timeout(100)
+        assert await p9.locator("[data-act=c-hist][data-id=ora]").count() == 1 and await p9.locator(".cal-d.on").count() == 1
+        assert await p9.evaluate("document.activeElement.matches('.cal-d.on')"), "il focus resta sul giorno"
+        await p9.click(".cal-d.today"); assert await p9.locator("[data-act=c-hist]").count() == 0
+        assert await p9.locator("[data-act=c-hist-go][data-d='1']").is_disabled(), "nessun mese futuro"
+        # resoconto: i numeri tornano con i dati, per mese e per settimana
+        REP = """(v) => { const d = JSON.parse(localStorage.pg_dev_v1), n = new Date(), p = (x) => String(x).padStart(2, '0'), f = (x) => `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;
+            const a = v === 'mese' ? new Date(n.getFullYear(), n.getMonth(), 1) : new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7);
+            const h = [...d.meta.hist, { d: f(n), k: 'l', m: 30 }].filter((x) => x.d >= f(a) && x.d <= f(n));
+            return [h.filter((x) => x.k === 't').length, h.filter((x) => x.k === 'l').length].map(String); }"""
+        for v in ["mese", "settimana"]:
+            await p9.click(f"[data-act=c-hist-view][data-id={v}]"); await p9.wait_for_timeout(100)
+            got = await p9.locator("section:has(#hHrep) .mini b").all_inner_texts(); exp = await p9.evaluate(REP, v)
+            assert got == exp, (v, got, exp)
+        assert await p9.locator(".cal-d").count() == 7, "una settimana"
+        assert "," not in await p9.locator(".hist-tot b").inner_text(), "ore precise"
+        small = await p9.evaluate(MIN); assert not small, ("storico settimana", small)
+        await p9.click("[data-act=c-hist-go][data-d='-1']"); await p9.wait_for_timeout(100)
+        assert await p9.locator("[data-act=c-hist-go][data-d='1']").is_enabled() and await p9.locator(".cal-d.today").count() == 0
+        await p9.click("[data-act=c-hist-view][data-id=elenco]"); await p9.wait_for_timeout(100)
         assert await p9.locator("[data-act=c-hist][data-id=ora]").count() == 1 and await p9.locator("[data-act=c-hist][data-id=dopo]").count() == 0
         n_all = await p9.locator("[data-act=c-hist]").count(); assert n_all >= 11, n_all
         small = await p9.evaluate(MIN); assert not small, ("storico", small)
@@ -1124,6 +1149,7 @@ async def main():
         d = await D9(); h = next(x for x in d["meta"]["hist"] if x["id"] == "ora")
         assert h["n"] == "Axel <b>bene</b>" and h["who"] == who and not [t for t in d["meta"]["slots"] if t["id"] == "ora"], h
         # filtri
+        await p9.click("[data-act=c-hist-view][data-id=elenco]")
         await p9.select_option("#histF", "k:l"); assert await p9.locator("#histB .k-t").count() == 0 and await p9.locator("#histB .k-l").count() >= 5
         await p9.select_option("#histF", "k:t"); assert await p9.locator("#histB .k-l").count() == 0 and await p9.locator("#histB .k-t").count() >= 6
         # togliere (con conferma): la riga sparisce e resta il resto

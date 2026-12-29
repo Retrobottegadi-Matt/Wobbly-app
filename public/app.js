@@ -25,7 +25,7 @@ const AV = ["--yellow", "--pink", "--lilac", "--sage", "--sky"];
 let be;
 let unsub = [];
 const S = { coach: null, students: [], student: null, reorder: false, q: "", gf: "", meta: emptyMeta(), metaErr: false,
-  page: "", hf: "", hBack: "", hMax: 40, calM: "", calD: "", calView: "mese", cleaned: false };
+  page: "", hf: "", hBack: "", hMax: 40, hv: "mese", hp: "", hd: "", hSlide: 0, calM: "", calD: "", calView: "mese", cleaned: false };
 
 // ---------------------------------------------------------- utilità
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -320,7 +320,7 @@ function route() {
   S.dir = lastRank === null || Math.floor(r / 10) !== Math.floor(lastRank / 10) ? "" : r > lastRank ? "r" : r < lastRank ? "l" : "";
   lastRank = r;
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts[1] !== "storico") { S.hf = ""; S.hBack = ""; }
+  if (parts[1] !== "storico") { S.hf = ""; S.hBack = ""; S.hv = "mese"; S.hp = ""; S.hd = ""; }
   S.hMax = HIST_STEP;
   const code = parts[0] === "coach" && isCode(parts[1]) ? parts[1] : null;
   if (code !== lastCode) { S.reorder = false; lastCode = code; }
@@ -1313,6 +1313,8 @@ function renderCoachMonth() {
 // Allenamenti e lezioni già fatti, con una nota su cosa si è fatto (la vede solo l'allenatrice: sta in meta/coach).
 // Quelli di oggi già iniziati sono ancora in trainings/slots: compaiono subito, la nota (n) li segue poi nello storico.
 const HIST_STEP = 40;
+// ore precise, senza arrotondare: "45 min", "1 ora", "7 h 15 min"
+const fmtHM = (m) => (m % 60 ? `${m > 60 ? `${Math.floor(m / 60)} h ` : ""}${m % 60} min` : m === 60 ? "1 ora" : `${m / 60} ore`);
 function histItems() {
   const now = Date.now(), t0 = today(), done = S.meta.hist || [], have = new Set(done.map((h) => h.id));
   const live = pastLog(S.meta, addDays(1), true).filter((h) => !have.has(h.id) && (h.d < t0 || startOf({ date: h.d, time: h.t }) <= now));
@@ -1334,13 +1336,87 @@ function histFiltered() {
   if (k === "s") return histOf(findStudent(v), all);
   return all;
 }
+// periodo mostrato: settimana (da lunedì) o mese che contiene il giorno S.hp; from compreso, to escluso
+function histSpan(p = S.hp || today(), v = S.hv) {
+  const d = parseDate(p);
+  if (v === "mese") return { from: localDate(new Date(d.getFullYear(), d.getMonth(), 1)), to: localDate(new Date(d.getFullYear(), d.getMonth() + 1, 1)) };
+  const from = addDays(-((d.getDay() + 6) % 7), d);
+  return { from, to: addDays(7, parseDate(from)) };
+}
+const inSpan = (list, { from, to }) => list.filter((h) => h.d >= from && h.d < to);
+const sumMins = (list) => list.reduce((m, h) => m + (h.m || 0), 0);
+const hName = (d, o) => parseDate(d).toLocaleDateString("it-IT", o);
+// "21 – 27 dicembre", "28 dicembre – 3 gennaio"
+function spanName({ from, to }) {
+  const b = addDays(-1, parseDate(to)), long = { day: "numeric", month: "long" };
+  return `${hName(from, ym(from) === ym(b) ? { day: "numeric" } : long)} – ${hName(b, long)}`;
+}
+// calendario dei giorni fatti: come quello degli appuntamenti, ma si toccano i giorni passati
+function histCal(list, sp) {
+  const t0 = today(), mese = S.hv === "mese", cells = [], a = parseDate(sp.from), pad = mese ? (a.getDay() + 6) % 7 : 0;
+  for (let i = pad; i > 0; i--) cells.push(`<span class="cal-o" aria-hidden="true">${parseDate(addDays(-i, a)).getDate()}</span>`);
+  for (let ds = sp.from; ds < sp.to; ds = addDays(1, parseDate(ds))) {
+    const x = list.filter((h) => h.d === ds), nT = x.filter((h) => h.k === "t").length, nL = x.length - nT, on = ds === S.hd;
+    const say = [nT && plural(nT, "allenamento", "allenamenti"), nL && plural(nL, "lezione privata", "lezioni private")].filter(Boolean).join(", ") || "niente";
+    cells.push(`<button type="button" class="cal-d${on ? " on" : ""}${ds === t0 ? " today" : ""}${x.length ? " has" : ""}${cells.length % 7 > 4 ? " wk" : ""}" data-act="c-hist-day" data-id="${ds}"
+      aria-pressed="${on}" aria-label="${fmtDay(ds, true)}: ${say}"${ds > t0 ? " disabled" : ""}><b>${parseDate(ds).getDate()}</b><span class="mks" aria-hidden="true">${nT ? mk("tr") : ""}${nL ? mk("les") : ""}</span></button>`);
+  }
+  for (let i = 1; cells.length % 7; i++) cells.push(`<span class="cal-o" aria-hidden="true">${i}</span>`);
+  const w = mese ? "Mese" : "Settimana", title = mese ? `${cap(hName(sp.from, { month: "long" }))} <small>${sp.from.slice(0, 4)}</small>` : spanName(sp);
+  const slide = S.hSlide; S.hSlide = 0;
+  return `<section class="card cal" aria-labelledby="hHcal" data-help="hcal">
+    <div class="cal-h"><h2 id="hHcal"${mese ? "" : ' class="cal-wk"'}>${title}</h2>
+      <span class="cal-nav"><button type="button" class="icon" data-act="c-hist-go" data-id="-1" data-d="-1" aria-label="${w} precedente">${icon("back")}</button>
+      <button type="button" class="icon" data-act="c-hist-go" data-id="1" data-d="1" aria-label="${w} successiv${mese ? "o" : "a"}"${sp.to > t0 ? " disabled" : ""}>${icon("arrow")}</button></span></div>
+    <div class="cal-w" aria-hidden="true">${["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((x, i) => `<span${i > 4 ? ' class="wk"' : ""}>${x}</span>`).join("")}</div>
+    <div class="cal-g"${slide ? ` data-slide="${slide > 0 ? "r" : "l"}"` : ""}>${cells.join("")}</div>
+    <p class="legend cal-lg" aria-hidden="true">${["tr", "les"].map((k) => `<span class="lg">${mk(k)}${MK[k]}</span>`).join("")}</p>
+  </section>`;
+}
+// sotto il calendario: il giorno toccato, o tutta la settimana
+function histDay(list) {
+  const kaps = (l) => `<ul class="kaps">${l.map(histRow).map(kapRow).join("")}</ul>`;
+  if (S.hd) { const l = list.filter((h) => h.d === S.hd);
+    return sect("hHday", cap(fmtDay(S.hd, true)), l.length ? kaps(l) : `<p class="kday-mini">Niente in questo giorno.</p>`, "", "card kdayc"); }
+  if (!list.length) return "";
+  return S.hv === "mese" ? `<p class="hist-tip">Tocca un giorno per vedere cosa avete fatto.</p>` : sect("hHday", "Cosa avete fatto", histCards(list), "", "kel");
+}
+// resoconto del periodo: ore, quanti allenamenti e lezioni, settimane del mese, con chi
+function histReport(all, list, sp) {
+  const mese = S.hv === "mese", prev = histSpan(addDays(-1, parseDate(sp.from))), before = sumMins(inSpan(all, prev)), tot = sumMins(list);
+  const old = `<p class="muted small">${mese ? cap(hName(prev.from, { month: "long" })) : "La settimana prima"}: ${before ? fmtHM(before) : "niente"}.</p>`;
+  const title = mese ? `Resoconto di ${hName(sp.from, { month: "long" })}` : "Resoconto della settimana";
+  if (!list.length) return sect("hHrep", title, `<p class="muted">Nessun allenamento e nessuna lezione.</p>${old}`);
+  const tile = (k, l, one, many) => `<li><b>${l.length}</b><span>${l.length === 1 ? one : many}${l.length ? ` · ${fmtHM(sumMins(l))}` : ""}</span></li>`;
+  const by = new Map();
+  for (const h of list) { const key = h.k + (h.k === "l" ? h.who || "" : h.g || ""), x = by.get(key) || { h, l: [] }; x.l.push(h); by.set(key, x); }
+  const who = [...by.values()].map(({ h, l }) => [esc(h.k === "l" && !h.who ? "Alunno non indicato" : h.k === "t" && !h.g ? "Tutti gli alunni" : histName(h)), sumMins(l),
+    h.k === "l" ? plural(l.length, "lezione privata", "lezioni private") : plural(l.length, "allenamento", "allenamenti"), fmtHM(sumMins(l))]).sort((a, b) => b[1] - a[1]);
+  const weeks = [];
+  if (mese) for (let a = sp.from; a < sp.to && a <= today();) {
+    const w = histSpan(a, "settimana"), to = w.to < sp.to ? w.to : sp.to, l = inSpan(list, { from: a, to });
+    weeks.push([spanName({ from: a, to }), sumMins(l), "", l.length ? fmtHM(sumMins(l)) : "–"]); a = to;
+  }
+  const mx = (x) => Math.max(1, ...x.map((y) => y[1]));
+  return `${sect("hHrep", title, `<p class="hist-tot"><b>${fmtHM(tot)}</b> in tutto</p>
+      <div class="minis"><ul class="mini two-t">${tile("t", list.filter((h) => h.k === "t"), "allenamento", "allenamenti")}${tile("l", list.filter((h) => h.k === "l"), "lezione privata", "lezioni private")}</ul></div>${old}`)}
+    ${weeks.length ? sect("hHweeks", "Settimana per settimana", hbars(weeks, mx(weeks))) : ""}
+    ${sect("hHwho", "Con chi", hbars(who, mx(who)))}`;
+}
 function histBody() {
+  const tabs = `<div class="chips seg-tabs" role="group" aria-label="Vista" data-help="hview">${[["settimana", "Settimana"], ["mese", "Mese"], ["elenco", "Elenco"]].map(([k, l]) =>
+    `<button type="button" class="chip f" data-act="c-hist-view" data-id="${k}" aria-pressed="${S.hv === k}">${l}</button>`).join("")}</div>`;
+  if (S.hv === "elenco") return tabs + histList();
+  const all = histFiltered(), sp = histSpan(), list = inSpan(all, sp);
+  return `${tabs}${histCal(list, sp)}${histDay(list)}${histReport(all, list, sp)}`;
+}
+function histList() {
   const list = histFiltered(), nT = list.filter((h) => h.k === "t").length, nL = list.length - nT;
   if (!list.length) return `<div class="card">${empty("clock", S.hf ? "Niente con questa scelta" : "Lo storico è ancora vuoto",
     S.hf ? "Scegli «Tutto» per vedere il resto." : "Allenamenti e lezioni private compaiono qui da soli, appena iniziano.")}</div>`;
   const some = list.slice(0, S.hMax), months = [...new Set(some.map((h) => ym(h.d)))];
   return `<p class="hist-sum" role="status">${[nT && plural(nT, "allenamento", "allenamenti"), nL && plural(nL, "lezione privata", "lezioni private"),
-      fmtMins(list.reduce((m, h) => m + (h.m || 0), 0))].filter(Boolean).join(" · ")}</p>
+      fmtHM(sumMins(list))].filter(Boolean).join(" · ")}</p>
     <div data-help="hlist">${months.map((m) => sect(`hM${m.replace("-", "")}`, cap(parseDate(`${m}-01`).toLocaleDateString("it-IT", { month: "long", year: "numeric" })),
       histCards(some.filter((h) => ym(h.d) === m)), "", "kel")).join("")}</div>
     ${list.length > some.length ? `<button class="btn ghost wide" data-act="c-hist-more">Mostra i precedenti</button>` : ""}`;
@@ -1362,14 +1438,21 @@ function renderHistory() {
   <div id="histB">${histBody()}</div>
   ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
 }
-const histRedraw = () => { const b = document.getElementById("histB"); if (b) b.innerHTML = histBody(); };
+// ridisegna solo sotto il filtro; el = pulsante toccato, che riprende il focus
+function histRedraw(el) {
+  const b = document.getElementById("histB");
+  if (!b) return;
+  b.innerHTML = histBody();
+  const x = el && b.querySelector(selOf(el));
+  if (x) restoreFocus(x.disabled ? b.querySelector("[data-act=c-hist-go]") : x);
+}
 document.addEventListener("change", (e) => { if (e.target.id === "histF") { S.hf = e.target.value; S.hMax = HIST_STEP; histRedraw(); } });
 // un appuntamento fatto: la nota, con chi era (se manca) e «Togli» se poi non si è fatto
 function histSheet(h) {
   if (!h) return;
   const saved = (S.meta.hist || []).some((x) => x.id === h.id), l = h.k === "l";
   openSheet({ title: l ? "Lezione privata" : "Allenamento", body: `
-    <p class="hist-w"><b>${esc(histName(h) === "Lezione privata" ? "Alunno da indicare" : histName(h))}</b><span>${[cap(fmtDay(h.d, true)), h.t, fmtMins(h.m || 60), h.p].filter(Boolean).map(esc).join(" · ")}</span>
+    <p class="hist-w"><b>${esc(histName(h) === "Lezione privata" ? "Alunno da indicare" : histName(h))}</b><span>${[cap(fmtDay(h.d, true)), h.t, fmtHM(h.m || 60), h.p].filter(Boolean).map(esc).join(" · ")}</span>
       ${h.x ? `<span class="note">${esc(h.x)}</span>` : ""}</p>
     ${l && !h.who ? `<label>Con chi<select name="who"><option value="">Non indicato</option>${S.students.map((s) => `<option value="${s.code}">${esc(s.name)}</option>`).join("")}</select></label>` : ""}
     <label>Cosa avete fatto<textarea name="n" rows="4" maxlength="500" aria-describedby="histHelp" placeholder="Es. Axel: lavorare sull'entrata">${esc(h.n)}</textarea></label>
@@ -1403,8 +1486,8 @@ function histBox(s) {
 // barre orizzontali di un solo colore: etichetta e valore scritti, la barra è solo un aiuto visivo
 // minuti in parole: "45 min", "1 ora", "1,5 ore"
 const fmtMins = (m) => (m < 60 ? `${m} min` : m === 60 ? "1 ora" : `${String(Math.round(m / 6) / 10).replace(".", ",")} ore`);
-const hbars = (rows, max, unit = "") => `<ul class="hbars">${rows.map(([label, v, sub]) => `<li>
-  <span class="hb-l"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="hb-v">${v}${unit}</span>
+const hbars = (rows, max, unit = "") => `<ul class="hbars">${rows.map(([label, v, sub, txt]) => `<li>
+  <span class="hb-l"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="hb-v">${txt || `${v}${unit}`}</span>
   <span class="hb-t" aria-hidden="true"><i style="width:${max ? (v ? Math.max(2, Math.round((v / max) * 100)) : 0) : 0}%"></i></span></li>`).join("")}</ul>`;
 function renderCoachStats() {
   S.page = "c-stats";
@@ -2049,8 +2132,14 @@ const ACTIONS = {
   "c-edit-tr"(el) { trainingSheet(S.meta.trainings.find((t) => t.id === el.dataset.id)); },
   "c-new-group"() { groupSheet(null); },
   "c-hist"(el) { histSheet(histItems().find((h) => h.id === el.dataset.id)); },
+  "c-hist-view"(el) { S.hv = el.dataset.id; S.hd = ""; histRedraw(el); },
+  "c-hist-day"(el) { S.hd = S.hd === el.dataset.id ? "" : el.dataset.id; histRedraw(el); },
+  "c-hist-go"(el) {
+    const n = Number(el.dataset.d), sp = histSpan();
+    S.hp = n < 0 ? addDays(-1, parseDate(sp.from)) : sp.to; S.hd = ""; S.hSlide = n; histRedraw(el);
+  },
   "c-hist-more"() { S.hMax += HIST_STEP; histRedraw(); },
-  "c-hist-stu"(el) { S.hBack = el.dataset.code; S.hf = `s:${el.dataset.code}`; go("#/coach/storico"); },
+  "c-hist-stu"(el) { S.hBack = el.dataset.code; S.hf = `s:${el.dataset.code}`; S.hv = "elenco"; go("#/coach/storico"); },
   "c-edit-slot"(el) { slotSheet(S.meta.slots.find((t) => t.id === el.dataset.id)); },
   // richieste di lezione: conferma (l'orario diventa suo, le altre richieste per lo stesso orario diventano "non confermate")
   async "c-lr-ok"(el) {

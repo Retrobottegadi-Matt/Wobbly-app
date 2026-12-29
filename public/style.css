@@ -1593,3 +1593,9 @@ div.pass { cursor: default; }
 .kap-hint .ic { width: .95rem; height: .95rem; flex: none; }
 .hist-w { margin: 0 0 1rem; display: grid; gap: .15rem; color: var(--muted); overflow-wrap: break-word; }
 .hist-w b { color: var(--ink); font-size: 1.125rem; }
+.hist-tip { margin: .25rem 0 1.25rem; color: var(--muted); text-align: center; }
+.hist-tot { margin: 0 0 .75rem; color: var(--muted); }
+.hist-tot b { font-family: var(--font-d); font-size: min(2.25rem, 10vw); font-weight: 800; letter-spacing: -.03em; color: var(--ink); margin-right: .2rem; }
+.mini.two-t { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: .75rem; }
+@container (max-width: 26rem) { .mini.two-t { grid-template-columns: minmax(0, 1fr); } }
+.kc .cal-h h2.cal-wk { font-size: min(1.25rem, 5.6vw); }

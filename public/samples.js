@@ -66,8 +66,18 @@ export function sampleMeta(makeId) {
   const [ag, sab, pr] = groups.map((g) => g.id);
   const T = (d, time, group, place = "", note = "") => ({ id: makeId(), date: addDays(d), time, group, place, note });
   const L = (d, time) => ({ id: makeId(), date: addDays(d), time, dur: 30, place: "Palaghiaccio", note: "", who: "" });
+  // già fatti, per la pagina Storico (di chi sono le lezioni lo decide seedMeta in backend.js)
+  const H = (d, t, k, m, o = {}) => ({ id: makeId(), d: addDays(-d), k, m, t, p: "Palaghiaccio", ...o });
+  const G = (d, t, g, gn, n) => H(d, t, "t", 60, { g, ...(gn ? { gn } : {}), ...(n ? { n } : {}) });
+  const hist = [
+    H(2, "16:30", "l", 30, { n: "Trottola in piedi: spalle ferme prima di chiudere. La prossima volta riprendiamo l'uscita." }),
+    G(4, "09:00", sab, "Sabato mattina", "Incrociati in entrambi i sensi, poi gioco a coppie."),
+    H(9, "16:30", "l", 30, { n: "Salchow: lavorare sull'entrata." }), G(10, "18:00", ag, "Agonisti"), G(11, "09:00", sab, "Sabato mattina"),
+    H(16, "16:00", "l", 45), G(20, "17:30", pr, "Principianti", "Prime cadute controllate e pattinaggio avanti."),
+    H(24, "16:30", "l", 30, { n: "Prima lezione: valutazione del livello." }), G(33, "17:00", "", "", "Prova del saggio con tutti."), G(38, "18:00", ag, "Agonisti"),
+  ];
   return {
-    coach: "Martina",
+    coach: "Martina", hist,
     groups,
     trainings: [
       T(-3, "18:00", ag, "Palaghiaccio"),

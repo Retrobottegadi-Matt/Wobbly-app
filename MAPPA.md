@@ -148,6 +148,7 @@ sequenceDiagram
 | `#/coach/statistiche` | allenatrice | `routeCoach` | `renderCoachStats` |
 | `#/coach/{CODICE}/{profilo\|progressi\|scheda\|invito}` | allenatrice | `routeCoach` | `renderCoachStudent` |
 | telefono non abilitato | allenatrice | `routeCoach` | `renderCoachLogin` |
+| `#/coach/storico` | allenatrice, solo `?dev` | `routeCoach` | `renderHistory` |
 | `#/design` | solo `?dev` | — | `renderDesign` (design.js) |
 
 - **Alunno:** `routeStudent` si abbona a `be.watchStudent(codice)`. A ogni cambio dei dati: `S.student = …` → `renderStudent`.

@@ -52,7 +52,7 @@ public/            ← cartella da pubblicare (GitHub Pages)
   fonts/           Inter e Bricolage Grotesque (woff2 latin variabili, OFL in fonts/OFL.txt): per tutti, mai da CDN
   config.js        firebaseConfig; se apiKey inizia con "INSERISCI" → modalità demo
   style.css        design system a token CSS (:root), v10: crema caldo, blu cobalto (--blue, carta in evidenza .feat con grana --grain e "sole" giallo), pastelli caldi (giallo/pesca in --pink/pervinca in --lilac/salvia/azzurro/arancio), barra in basso scura (--nav-*); tema chiaro e scuro "notte blu"; animazioni in fondo al file
-  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v67); i file nuovi vanno anche in FILES (eccezioni volute: `design.js`, `learn.js` e `samples.js`, che servono solo in ?dev o in demo; li salva in cache il fetch al primo uso)
+  sw.js            service worker network-first; ad ogni rilascio aumentare la versione (ora pattinaggio-v68); i file nuovi vanno anche in FILES (eccezioni volute: `design.js`, `learn.js` e `samples.js`, che servono solo in ?dev o in demo; li salva in cache il fetch al primo uso)
   manifest.json, icons/
 firestore.rules    regole di sicurezza (vanno incollate nella console Firestore)
 GUIDA.md           guida per l'utente finale (messa online dal browser, senza CLI)
@@ -155,6 +155,13 @@ tools/genera-esempi.mjs  rigenera esempio-alunni.json
 - Nomi corti in dev ovunque si vedono (`LP()` = «Privata», `OL()` = «Libero», legenda `MKS`, titoli dei pannelli, righe). Fuori da dev restano i nomi interi.
 - Home dell'allenatrice in dev (12/12, richiesta dell'allenatrice: prossimi appuntamenti ben visibili e giorni con la disponibilità per le private): ordine iniziale Da confermare → Prossimi appuntamenti → Calendario del mese (`month`: `monthGrid()` + `freeDays()` + `kcDay(true)`) → I numeri; la Settimana (`cal`) parte nascosta (`HOME_BLOCKS` sesto campo; le scelte salvate prima hanno `v` assente e ricevono le sezioni nuove al loro posto, `saveHome` scrive `v: 2`). Giorni con orari liberi: classe `.fr` (fondo `--f-bg` e bordo tratteggiato, oltre al cerchio vuoto) e sotto il mese «Disponibilità per le private» (`.kfree`, `c-free-day`, prossimi 6 giorni con quanti orari); anche nel Calendario. `calRedraw()` ridisegna Home o Calendario per `c-cal-day`/`c-cal-m`/`c-cal-today`. Corretto anche il giorno scelto di sabato/domenica che restava chiaro.
 - Con poco spazio (container query 20rem su `.sect > .plain`, `.kel`, `.kdayc`) pass e righe si impilano. In e2e la Home e l'Oggi in dev sono già quelli nuovi.
+
+## Storico (29/12/2026, solo modalità sviluppo)
+- Richiesta di Matt: l'allenatrice deve avere annotato tutto ciò che è stato fatto. Pagina `#/coach/storico` (`renderHistory`, link in fondo al Calendario), sezione «Lezioni fatte» nel profilo dell'alunno (`histBox`, ultime 3 + «Vedi tutte»), pannello `histSheet` con la nota «Cosa avete fatto» (500 caratteri) e «Togli dallo storico». Filtro unico `#histF` (`S.hf`: `k:t`, `k:l`, `g:id`, `s:codice`); 40 righe per volta.
+- Dati in `meta.hist`, che gli alunni non possono leggere; nessuna regola nuova. In dev `pastLog(…, full)` aggiunge a `{id, d, k, m, g?}` anche `t` ora, `p` luogo, `x` avviso agli alunni, `gn` nome del gruppo, `who` codice dell'alunno (lezioni), `n` nota dell'allenatrice; i campi vuoti mancano. Fuori da dev si registra ancora solo la forma corta: le voci così create non hanno alunno né ora (l'alunno si può indicare dal pannello).
+- Gli appuntamenti di oggi già iniziati compaiono subito (`histItems`): la nota sta in `n` su training/slot finché `saveMeta` non li sposta; `schedFor`/`slotView` non la copiano agli alunni.
+- Nuovo codice → `who` aggiornato; alunno eliminato → le sue lezioni spariscono dallo storico, note comprese. Gli allenamenti di un alunno sono quelli del suo gruppo **attuale** (o per tutti) dopo la sua creazione: le presenze non si registrano (scelta: per dopo, se servono).
+- Per passare a tutti: togliere `be.dev` da `renderCoach`, `renderCoachMonth`, `histBox` e `saveMeta`; aggiornare GUIDA.md. `meta/coach` ha un limite di 1 MB: con circa 500 voci l'anno annotate sono 100–200 KB l'anno, quindi dopo qualche stagione conviene un documento per stagione (`meta/{d}` è già coperto dalle regole).
 
 ## Modello dati (Firestore)
 - `students/{code}`:

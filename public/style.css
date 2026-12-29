@@ -1582,3 +1582,14 @@ div.pass { cursor: default; }
 .kfree-d.on { background: var(--ink); border: 1.5px solid var(--ink); color: var(--ink-on); }
 .kfree-d.on b { color: var(--ink-on); }
 .kc .kday-mini { margin: 0; padding: .8rem 1rem; color: var(--muted); }
+
+/* storico (pagina e sezione nel profilo dell'alunno) */
+.kc .hist-go { margin-top: .75rem; }
+.hist-f { display: block; font-weight: 600; margin: 0 0 .9rem; }
+.hist-f select { width: 100%; margin-top: .35rem; min-height: max(44px, var(--target)); padding: .5rem .75rem; font: inherit; font-size: max(1rem, 16px); color: var(--ink);
+  background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--r-sm); }
+.hist-sum { margin: 0 0 1rem; color: var(--muted); font-weight: 600; }
+.kap-x .kap-hint { display: flex; align-items: center; gap: .3rem; color: var(--act-ink); font-weight: 600; }
+.kap-hint .ic { width: .95rem; height: .95rem; flex: none; }
+.hist-w { margin: 0 0 1rem; display: grid; gap: .15rem; color: var(--muted); overflow-wrap: break-word; }
+.hist-w b { color: var(--ink); font-size: 1.125rem; }

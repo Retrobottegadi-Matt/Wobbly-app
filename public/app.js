@@ -25,7 +25,7 @@ const AV = ["--yellow", "--pink", "--lilac", "--sage", "--sky"];
 let be;
 let unsub = [];
 const S = { coach: null, students: [], student: null, reorder: false, q: "", gf: "", meta: emptyMeta(), metaErr: false,
-  page: "", calM: "", calD: "", calView: "mese", cleaned: false };
+  page: "", hf: "", hBack: "", hMax: 40, calM: "", calD: "", calView: "mese", cleaned: false };
 
 // ---------------------------------------------------------- utilità
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -320,6 +320,8 @@ function route() {
   S.dir = lastRank === null || Math.floor(r / 10) !== Math.floor(lastRank / 10) ? "" : r > lastRank ? "r" : r < lastRank ? "l" : "";
   lastRank = r;
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[1] !== "storico") { S.hf = ""; S.hBack = ""; }
+  S.hMax = HIST_STEP;
   const code = parts[0] === "coach" && isCode(parts[1]) ? parts[1] : null;
   if (code !== lastCode) { S.reorder = false; lastCode = code; }
   if (parts[0] !== "coach") { S.q = ""; S.gf = ""; }
@@ -358,7 +360,7 @@ const loading = () => {
   clearTimeout(bootTimer); bootTimer = setTimeout(stuck, 15000);
 };
 // ordine delle pagine: andando "avanti" la pagina entra scivolando da destra, tornando indietro da sinistra
-const RANK = { "": 0, statistiche: .5, alunni: 1, calendario: 2, progressi: 1, impara: 1.5, profilo: 2 }, TABR = { profilo: 0, progressi: .01, scheda: .02, invito: .03 };
+const RANK = { "": 0, statistiche: .5, alunni: 1, calendario: 2, storico: 2.1, progressi: 1, impara: 1.5, profilo: 2 }, TABR = { profilo: 0, progressi: .01, scheda: .02, invito: .03 };
 function pageRank() {
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (p[0] === "coach") return isCode(p[1]) ? 1.5 + (TABR[p[2] || "progressi"] || 0) : RANK[p[1] || ""] ?? 0;
@@ -775,6 +777,7 @@ function renderCoach(view, tab) {
   if (view === "alunni") return renderCoachList();
   if (view === "calendario") return renderCoachMonth();
   if (view === "statistiche") return renderCoachStats();
+  if (view === "storico" && be.dev) return renderHistory(); // storico: per ora solo in modalità sviluppo
   return renderCoachHome();
 }
 // nuova versione: allenamenti e lezioni dei giorni passati si cancellano da soli, una volta per sessione,
@@ -916,7 +919,7 @@ function studentItems(s) {
 // riga di un appuntamento: ora grande, durata, tipo scritto, con chi, dettagli
 function kapRow(x) {
   const inner = `<span class="kap-t"><b>${esc(x.t.time || "–")}</b><small>${x.k === "t" && !x.t.dur ? "" : fmtMins(durOf(x.t))}</small></span>
-    <span class="kap-x">${kpill(x.k)}<b>${esc(x.name)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}${x.t.note ? `<small class="note">${esc(x.t.note)}</small>` : ""}</span>`;
+    <span class="kap-x">${kpill(x.k)}<b>${esc(x.name)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}${x.t.note ? `<small class="note">${esc(x.t.note)}</small>` : ""}${x.hint ? `<small class="kap-hint">${icon("edit")} ${x.hint}</small>` : ""}</span>`;
   return x.act ? `<li><button class="kap" data-act="${x.act}" data-id="${x.t.id}">${inner}<span class="sr">, ${fmtDay(x.t.date, true)}. Tocca per aprire</span>${icon("chevron", "chev")}</button></li>`
     : `<li><div class="kap">${inner}<span class="sr">, ${fmtDay(x.t.date, true)}</span></div></li>`;
 }
@@ -1302,7 +1305,98 @@ function renderCoachMonth() {
   ${box.length ? `<section class="sect" aria-labelledby="hInbox" data-help="inbox"><div class="sec-h out"><h2 id="hInbox">${icon("bell")}Da confermare<span class="kbadge" aria-label="${box.length} da confermare">${box.length}</span></h2></div>
     <ul class="kreqs">${box.map(kreqRow).join("")}</ul></section>` : ""}
   ${view}${body}
+  ${be.dev && !S.metaErr ? `<a class="btn ghost wide hist-go" href="#/coach/storico" data-help="storico">${icon("clock")} Storico di allenamenti e lezioni</a>` : ""}
   ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+}
+
+// ---------------------------------------------------------- Storico (solo modalità sviluppo per ora)
+// Allenamenti e lezioni già fatti, con una nota su cosa si è fatto (la vede solo l'allenatrice: sta in meta/coach).
+// Quelli di oggi già iniziati sono ancora in trainings/slots: compaiono subito, la nota (n) li segue poi nello storico.
+const HIST_STEP = 40;
+function histItems() {
+  const now = Date.now(), t0 = today(), done = S.meta.hist || [], have = new Set(done.map((h) => h.id));
+  const live = pastLog(S.meta, addDays(1), true).filter((h) => !have.has(h.id) && (h.d < t0 || startOf({ date: h.d, time: h.t }) <= now));
+  return [...done, ...live].sort((a, b) => (b.d + (b.t || "")).localeCompare(a.d + (a.t || "")));
+}
+// di un alunno: le sue lezioni private e gli allenamenti del suo gruppo (o per tutti) da quando è nell'app
+function histOf(s, list = histItems()) {
+  const from = s.createdAt ? localDate(new Date(s.createdAt)) : "";
+  return list.filter((h) => (h.k === "l" ? h.who === s.code : (!h.g || h.g === s.group) && h.d >= from));
+}
+const histName = (h) => (h.k === "l" ? (h.who ? nameOf(h.who) : "Lezione privata") : h.g ? groupName(S.meta, h.g) || h.gn || "Gruppo eliminato" : "Tutti");
+const histRow = (h) => ({ k: h.k, name: histName(h), act: "c-hist", det: h.p || "", hint: h.n ? "" : "Aggiungi una nota",
+  t: { id: h.id, date: h.d, time: h.t || "", dur: h.m, note: h.n || "" } });
+const histCards = (list) => dayCards(list.map(histRow));
+function histFiltered() {
+  const [k, v] = [S.hf.slice(0, 1), S.hf.slice(2)], all = histItems();
+  if (k === "k") return all.filter((h) => h.k === v);
+  if (k === "g") return all.filter((h) => h.k === "t" && (!h.g || h.g === v));
+  if (k === "s") return histOf(findStudent(v), all);
+  return all;
+}
+function histBody() {
+  const list = histFiltered(), nT = list.filter((h) => h.k === "t").length, nL = list.length - nT;
+  if (!list.length) return `<div class="card">${empty("clock", S.hf ? "Niente con questa scelta" : "Lo storico è ancora vuoto",
+    S.hf ? "Scegli «Tutto» per vedere il resto." : "Allenamenti e lezioni private compaiono qui da soli, appena iniziano.")}</div>`;
+  const some = list.slice(0, S.hMax), months = [...new Set(some.map((h) => ym(h.d)))];
+  return `<p class="hist-sum" role="status">${[nT && plural(nT, "allenamento", "allenamenti"), nL && plural(nL, "lezione privata", "lezioni private"),
+      fmtMins(list.reduce((m, h) => m + (h.m || 0), 0))].filter(Boolean).join(" · ")}</p>
+    <div data-help="hlist">${months.map((m) => sect(`hM${m.replace("-", "")}`, cap(parseDate(`${m}-01`).toLocaleDateString("it-IT", { month: "long", year: "numeric" })),
+      histCards(some.filter((h) => ym(h.d) === m)), "", "kel")).join("")}</div>
+    ${list.length > some.length ? `<button class="btn ghost wide" data-act="c-hist-more">Mostra i precedenti</button>` : ""}`;
+}
+function renderHistory() {
+  S.page = "c-storico";
+  const opt = (v, l) => `<option value="${v}" ${S.hf === v ? "selected" : ""}>${esc(l)}</option>`;
+  // scelta non più valida (alunno o gruppo eliminato): si torna a tutto
+  if (S.hf[0] === "s" && !findStudent(S.hf.slice(2)) || S.hf[0] === "g" && !validGroup(S.hf.slice(2))) S.hf = "";
+  const back = S.hBack && findStudent(S.hBack) ? [`#/coach/${S.hBack}/profilo`, "Torna al profilo"] : ["#/coach/calendario", "Torna al calendario"];
+  paint(`${demoBanner()}
+  ${head("Storico", "Allenamenti e lezioni fatti", `<div class="top-acts">${helpBtn()}</div>`,
+    `<a href="${back[0]}" class="icon" data-help="back" aria-label="${back[1]}">${icon("back")}</a>`)}
+  ${metaWarn()}
+  <label class="hist-f" data-help="hfilter">Mostra<select id="histF">${opt("", "Tutto")}
+    <optgroup label="Tipo">${opt("k:t", "Solo allenamenti")}${opt("k:l", "Solo lezioni private")}</optgroup>
+    ${S.meta.groups.length ? `<optgroup label="Gruppi">${S.meta.groups.map((g) => opt(`g:${g.id}`, g.name)).join("")}</optgroup>` : ""}
+    ${S.students.length ? `<optgroup label="Alunni">${S.students.map((s) => opt(`s:${s.code}`, s.name)).join("")}</optgroup>` : ""}</select></label>
+  <div id="histB">${histBody()}</div>
+  ${bnav("calendario", S.metaErr ? "" : fab("c-new-appt", "Nuovo appuntamento"))}`);
+}
+const histRedraw = () => { const b = document.getElementById("histB"); if (b) b.innerHTML = histBody(); };
+document.addEventListener("change", (e) => { if (e.target.id === "histF") { S.hf = e.target.value; S.hMax = HIST_STEP; histRedraw(); } });
+// un appuntamento fatto: la nota, con chi era (se manca) e «Togli» se poi non si è fatto
+function histSheet(h) {
+  if (!h) return;
+  const saved = (S.meta.hist || []).some((x) => x.id === h.id), l = h.k === "l";
+  openSheet({ title: l ? "Lezione privata" : "Allenamento", body: `
+    <p class="hist-w"><b>${esc(histName(h) === "Lezione privata" ? "Alunno da indicare" : histName(h))}</b><span>${[cap(fmtDay(h.d, true)), h.t, fmtMins(h.m || 60), h.p].filter(Boolean).map(esc).join(" · ")}</span>
+      ${h.x ? `<span class="note">${esc(h.x)}</span>` : ""}</p>
+    ${l && !h.who ? `<label>Con chi<select name="who"><option value="">Non indicato</option>${S.students.map((s) => `<option value="${s.code}">${esc(s.name)}</option>`).join("")}</select></label>` : ""}
+    <label>Cosa avete fatto<textarea name="n" rows="4" maxlength="500" aria-describedby="histHelp" placeholder="Es. Axel: lavorare sull'entrata">${esc(h.n)}</textarea></label>
+    <p class="muted small" id="histHelp">La nota la vedi solo tu.</p>
+    ${sheetBtns("Salva")}
+    ${saved ? delBtn("Togli dallo storico") : ""}`,
+  onSubmit: async (fd, sub) => {
+    const put = (list, ch) => (list || []).map((x) => (x.id === h.id ? { ...x, ...ch } : x));
+    if (sub && sub.name === "del") {
+      if (!(await ask(`Togliere ${l ? "questa lezione" : "questo allenamento"} dallo storico? Si perde anche la nota.`))) return false;
+      await saveMeta({ ...S.meta, hist: (S.meta.hist || []).filter((x) => x.id !== h.id) });
+      return gone("Tolto dallo storico");
+    }
+    const who = fd.get("who"), ch = { n: fd.get("n").trim(), ...(who && findStudent(who) ? { who } : {}) };
+    // di oggi: è ancora tra gli appuntamenti, la nota passa nello storico quando il giorno è finito
+    const inHist = (S.meta.hist || []).some((x) => x.id === h.id);
+    await saveMeta(inHist ? { ...S.meta, hist: put(S.meta.hist, ch) } : { ...S.meta, trainings: put(S.meta.trainings, { n: ch.n }), slots: put(S.meta.slots, { n: ch.n }) });
+    ok(ch.n ? "Nota salvata" : "Salvato");
+  } });
+}
+// nel profilo dell'alunno: le ultime volte, con le note
+function histBox(s) {
+  if (!be.dev || S.metaErr) return "";
+  const list = histOf(s);
+  return sect("hFatte", "Lezioni fatte", list.length ? `${histCards(list.slice(0, 3))}
+    ${list.length > 3 ? `<button class="btn ghost wide hist-go" data-act="c-hist-stu" data-code="${s.code}">${icon("clock")} Vedi tutte (${list.length})</button>` : ""}`
+    : `<p class="card muted">Qui troverai le lezioni e gli allenamenti fatti, con le tue note.</p>`, "", "kel");
 }
 
 // ---------------------------------------------------------- Statistiche (nuova versione)
@@ -1387,6 +1481,7 @@ function renderCoachStudent(code, tab) {
       : `<p class="muted">Un piccolo incoraggiamento: lo vedrà arrivare animato nella sua app.</p>`}
       <button class="btn wide" data-act="c-stk" data-code="${s.code}">${icon("gift")} Manda uno sticker</button>`)}
     ${lessonsBox(s)}
+    ${histBox(s)}
     ${sect("hSn", "Prossimi allenamenti", next.length ? `<ul class="trs">${next.map(([t, w]) => trRow(t, w)).join("")}</ul>`
         : `<p class="muted">Nessun allenamento in programma${gn ? " per il suo gruppo" : ""}.</p>`).replace('data-help="sn"', 'data-help="agenda"')}`;
   } else if (tab === "progressi") {
@@ -1579,6 +1674,7 @@ function a11ySheet() {
 // ---------------------------------------------------------- azioni
 const curCode = () => location.hash.split("/")[2];
 const cur = () => findStudent(curCode());
+const metaHas = (code) => [...S.meta.slots, ...(S.meta.hist || [])].some((t) => t.who === code);
 const KEEP_FOCUS = new Set(["wk-day", "wk-move", "hm-move", "hm-vis", "s-check", "c-cycle", "c-move", "c-reorder", "c-cal-day", "c-free-day", "c-cal-m", "c-cal-view"]);
 
 async function onClick(e) {
@@ -1952,6 +2048,9 @@ const ACTIONS = {
   "c-cal-view"(el) { S.calView = el.dataset.id; renderCoachMonth(); },
   "c-edit-tr"(el) { trainingSheet(S.meta.trainings.find((t) => t.id === el.dataset.id)); },
   "c-new-group"() { groupSheet(null); },
+  "c-hist"(el) { histSheet(histItems().find((h) => h.id === el.dataset.id)); },
+  "c-hist-more"() { S.hMax += HIST_STEP; histRedraw(); },
+  "c-hist-stu"(el) { S.hBack = el.dataset.code; S.hf = `s:${el.dataset.code}`; go("#/coach/storico"); },
   "c-edit-slot"(el) { slotSheet(S.meta.slots.find((t) => t.id === el.dataset.id)); },
   // richieste di lezione: conferma (l'orario diventa suo, le altre richieste per lo stesso orario diventano "non confermate")
   async "c-lr-ok"(el) {
@@ -1971,7 +2070,7 @@ const ACTIONS = {
   async "c-lr-free"(el) {
     const { id } = el.dataset;
     if (!$sheet.hidden) closeSheet();
-    await saveMeta({ ...S.meta, slots: S.meta.slots.map((x) => (x.id === id ? { ...x, who: "" } : x)) });
+    await saveMeta({ ...S.meta, slots: S.meta.slots.map((x) => (x.id === id ? { ...x, who: "", n: "" } : x)) });
     ok("Orario di nuovo libero");
   },
   "c-edit-group"(el) { groupSheet(S.meta.groups.find((g) => g.id === el.dataset.id)); },
@@ -2000,7 +2099,10 @@ const ACTIONS = {
     const s = cur();
     if (!(await ask(`Generare un nuovo codice per ${s.name}? Dovrai mandargli di nuovo l'invito.`))) return;
     const code = await be.regenerateCode(s.code);
-    if (S.meta.slots.some((t) => t.who === s.code)) await be.saveMeta(S.meta = { ...S.meta, slots: S.meta.slots.map((t) => (t.who === s.code ? { ...t, who: code } : t)) });
+    if (metaHas(s.code)) {
+      const sw = (t) => (t.who === s.code ? { ...t, who: code } : t);
+      await be.saveMeta(S.meta = { ...S.meta, slots: S.meta.slots.map(sw), ...(S.meta.hist ? { hist: S.meta.hist.map(sw) } : {}) });
+    }
     go(`#/coach/${code}/invito`);
     ok("Nuovo codice creato");
   },
@@ -2009,8 +2111,9 @@ const ACTIONS = {
     if (!(await ask(`Eliminare ${s.name} e tutti i suoi dati? Non si può annullare.`))) return;
     await be.deleteStudent(s.code);
     gone(`${s.name} eliminato`);
-    if (S.meta.slots.some((t) => t.who === s.code)) { // le sue lezioni tornano orari liberi
-      const meta = { ...S.meta, slots: S.meta.slots.map((t) => (t.who === s.code ? { ...t, who: "" } : t)) };
+    if (metaHas(s.code)) { // le sue lezioni tornano orari liberi; quelle fatte spariscono dallo storico, note comprese
+      const meta = { ...S.meta, slots: S.meta.slots.map((t) => (t.who === s.code ? { ...t, who: "", n: "" } : t)),
+        ...(S.meta.hist ? { hist: S.meta.hist.filter((h) => h.who !== s.code) } : {}) };
       S.students = S.students.filter((x) => x.code !== s.code);
       await saveMeta(meta);
     }
@@ -2104,7 +2207,7 @@ async function syncSched(meta, extra = {}, withMeta = false) {
 }
 async function saveMeta(meta, extra) {
   // prima di cancellare i giorni passati se ne tiene il riassunto (storico per le statistiche)
-  const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today()).filter((h) => !have.has(h.id));
+  const have = new Set((meta.hist || []).map((h) => h.id)), add = pastLog(meta, today(), be.dev).filter((h) => !have.has(h.id));
   if (add.length) meta = { ...meta, hist: [...(meta.hist || []), ...add] };
   meta = { ...meta, slots: pruneOld(meta.slots || []), trainings: pruneOld(meta.trainings || []) };
   S.meta = meta;
@@ -2231,7 +2334,7 @@ function trainingSheet(t) {
     const date = fd.get("date");
     if (!dateOk(date)) return false;
     const item = { id: t ? t.id : newId(), date, time: fd.get("time") || "", group: validGroup(fd.get("group")),
-      place: fd.get("place").trim(), note: fd.get("note").trim() };
+      place: fd.get("place").trim(), note: fd.get("note").trim(), ...(t && t.n ? { n: t.n } : {}) };
     if (!(await clashOk([item], item.id))) return false;
     await saveMeta({ ...S.meta, trainings: pruneOld(t ? all.map((x) => (x.id === t.id ? item : x)) : [...all, item]) });
     ok(t ? "Allenamento aggiornato" : "Allenamento aggiunto");
@@ -2355,7 +2458,7 @@ function slotSheet(t) {
       who: S.students.some((x) => x.code === fd.get("who")) ? fd.get("who") : "" };
     if (t) {
       if (B && !(await clashOk([{ ...base, date }], t.id))) return false;
-      await saveMeta({ ...S.meta, slots: all.map((x) => (x.id === t.id ? { ...x, ...base, date } : x)) });
+      await saveMeta({ ...S.meta, slots: all.map((x) => (x.id === t.id ? { ...x, ...base, date, ...(base.who !== x.who ? { n: "" } : {}) } : x)) });
       return ok("Orario aggiornato");
     }
     const n = Number(fd.get("rep")) || 1;

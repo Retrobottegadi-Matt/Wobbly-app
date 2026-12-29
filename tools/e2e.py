@@ -412,6 +412,7 @@ async def main():
             await pg.goto(B + view); await pg.wait_for_timeout(300); await reflow("alunno " + view)
         # schermate e pannelli della v11 con testo molto grande
         await pg.goto(B + "#/coach/statistiche"); await pg.wait_for_timeout(400); await reflow("statistiche")
+        await pg.goto(B + "#/coach/storico"); await pg.wait_for_timeout(400); await reflow("storico")
         await pg.goto(B + "#/coach/calendario"); await pg.wait_for_timeout(300)
         await pg.click("[data-act=c-cal-view][data-id=elenco]"); await pg.wait_for_timeout(300); await reflow("calendario elenco")
         await pg.click("[data-act=c-cal-view][data-id=mese]"); await pg.wait_for_timeout(200)
@@ -585,7 +586,7 @@ async def main():
             .map(x => { const a = x.getBoundingClientRect(), i = x.querySelector(':scope > svg').getBoundingClientRect();
               return [x.dataset.act || x.className, Math.round(Math.abs((i.left + i.width / 2) - (a.left + a.width / 2))), Math.round(Math.abs((i.top + i.height / 2) - (a.top + a.height / 2)))]; })
             .filter(([, dx, dy]) => dx > 1 || dy > 1)"""
-        for view in ["?dev#/coach", "#/coach/alunni", "#/coach/calendario", "#/coach/statistiche", "#/coach/" + "{c}"]:
+        for view in ["?dev#/coach", "#/coach/alunni", "#/coach/calendario", "#/coach/statistiche", "#/coach/storico", "#/coach/" + "{c}"]:
             if "{c}" in view:
                 await p3.goto(B + "#/coach/alunni"); await p3.wait_for_timeout(300)
                 await p3.click(".srow"); await p3.wait_for_timeout(400)
@@ -1061,7 +1062,7 @@ async def main():
         m = await p6.evaluate("JSON.parse(localStorage.pg_dev_v1).meta")
         h = {x["id"]: x for x in m.get("hist", [])}
         assert h.get("tpast", {}).get("m") == 60 and h["tpast"]["k"] == "t", ("allenamento nello storico", m.get("hist"))
-        assert h.get("lpast", {}).get("m") == 45 and h["lpast"]["k"] == "l" and "who" not in h["lpast"], ("lezione nello storico", h)
+        assert h.get("lpast", {}).get("m") == 45 and h["lpast"]["k"] == "l" and h["lpast"]["who"] and h["lpast"]["t"] == "16:00", ("lezione nello storico", h)
         assert "lfree" not in h, "un orario libero non è una lezione fatta"
         assert not any(t["date"] < "2026-12-01" for t in m["trainings"] + m["slots"]), "giorni passati tolti"
         # l'alunno vede il nome
@@ -1095,6 +1096,55 @@ async def main():
         await swipe(300, 200); assert await top() > y0 + 50, "chiuso il pannello la pagina scorre di nuovo"
         await ctx7.close()
 
+        # ===== Storico (solo modalità sviluppo)
+        ctx9 = await b.new_context(viewport={"width": 375, "height": 667}, service_workers="block")
+        await ctx9.add_init_script(ASK); await ctx9.add_init_script(INTRO0)
+        p9 = await ctx9.new_page(); p9.on("pageerror", lambda e: errs.append(str(e)))
+        D9 = lambda: p9.evaluate("JSON.parse(localStorage.pg_dev_v1)")
+        await p9.goto(B + "?dev#/coach/calendario"); await p9.wait_for_timeout(700)
+        # oggi: un allenamento già iniziato c'è subito, uno che deve ancora iniziare no
+        who = await p9.evaluate("""() => { const d = JSON.parse(localStorage.pg_dev_v1), n = new Date(), p = (x) => String(x).padStart(2, '0');
+            const t0 = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`, who = d.meta.hist.find((h) => h.k === 'l').who;
+            d.meta.slots.push({ id: 'ora', date: t0, time: '00:00', dur: 30, place: '', note: '', who }, { id: 'dopo', date: t0, time: '23:59', dur: 30, place: '', note: '', who });
+            localStorage.pg_dev_v1 = JSON.stringify(d); return who; }""")
+        await p9.reload(); await p9.wait_for_timeout(700)
+        await p9.click(".hist-go"); await p9.wait_for_timeout(500)
+        assert p9.url.endswith("#/coach/storico") and await p9.locator("h1").inner_text() == "Storico"
+        assert await p9.locator("[data-act=c-hist][data-id=ora]").count() == 1 and await p9.locator("[data-act=c-hist][data-id=dopo]").count() == 0
+        n_all = await p9.locator("[data-act=c-hist]").count(); assert n_all >= 11, n_all
+        small = await p9.evaluate(MIN); assert not small, ("storico", small)
+        # nota sulla lezione di oggi: resta anche dopo una modifica dell'orario, non arriva all'alunno, poi passa nello storico
+        await p9.click("[data-act=c-hist][data-id=ora]"); await p9.wait_for_timeout(450)
+        assert await p9.locator("#sheet [name=del]").count() == 0
+        await p9.fill("#sheet textarea[name=n]", "Axel <b>bene</b>"); await p9.click(".sheet-btns [type=submit]"); await p9.wait_for_timeout(500)
+        assert "Axel <b>bene</b>" in await p9.locator("[data-act=c-hist][data-id=ora]").inner_text()
+        d = await D9(); assert "Axel" not in str(d["students"]), "la nota non va nei documenti degli alunni"
+        await p9.evaluate("""() => { const d = JSON.parse(localStorage.pg_dev_v1); d.meta.slots.find((t) => t.id === 'ora').date = '2026-12-01'; localStorage.pg_dev_v1 = JSON.stringify(d); }""")
+        await p9.reload(); await p9.wait_for_timeout(700)
+        d = await D9(); h = next(x for x in d["meta"]["hist"] if x["id"] == "ora")
+        assert h["n"] == "Axel <b>bene</b>" and h["who"] == who and not [t for t in d["meta"]["slots"] if t["id"] == "ora"], h
+        # filtri
+        await p9.select_option("#histF", "k:l"); assert await p9.locator("#histB .k-t").count() == 0 and await p9.locator("#histB .k-l").count() >= 5
+        await p9.select_option("#histF", "k:t"); assert await p9.locator("#histB .k-l").count() == 0 and await p9.locator("#histB .k-t").count() >= 6
+        # togliere (con conferma): la riga sparisce e resta il resto
+        await p9.select_option("#histF", ""); await p9.click("[data-act=c-hist][data-id=ora]"); await p9.wait_for_timeout(450)
+        await p9.click("#sheet [name=del]"); await p9.wait_for_timeout(600)
+        d = await D9(); assert not [x for x in d["meta"]["hist"] if x["id"] == "ora"] and await p9.locator("[data-act=c-hist][data-id=ora]").count() == 0
+        # profilo dell'alunno: solo le sue lezioni; «Vedi tutte» filtra e la freccia torna al profilo
+        await p9.goto(B + f"#/coach/{who}/profilo"); await p9.wait_for_timeout(500)
+        assert await p9.locator("section:has(#hFatte) [data-act=c-hist]").count() == 3
+        await p9.click("[data-act=c-hist-stu]"); await p9.wait_for_timeout(500)
+        assert await p9.input_value("#histF") == f"s:{who}"
+        assert await p9.locator("header .icon[data-help=back]").get_attribute("href") == f"#/coach/{who}/profilo"
+        # nuovo codice: lo storico lo segue; alunno eliminato: spariscono le sue lezioni, non quelle degli altri
+        mine = len([x for x in d["meta"]["hist"] if x.get("who") == who]); tot = len(d["meta"]["hist"]); assert mine
+        await p9.goto(B + f"#/coach/{who}/invito"); await p9.wait_for_timeout(400); await p9.click("[data-act=c-regen]"); await p9.wait_for_timeout(700)
+        d = await D9(); new = p9.url.split("/coach/")[1].split("/")[0]
+        assert new != who and len([x for x in d["meta"]["hist"] if x.get("who") == new]) == mine and who not in str(d["meta"])
+        await p9.click("[data-act=c-del]"); await p9.wait_for_timeout(700)
+        d = await D9(); assert len(d["meta"]["hist"]) == tot - mine and new not in str(d["meta"])
+        await ctx9.close()
+
         # app per tutti (fuori da ?dev, in demo): stile nuovo, niente Impara, niente file di sviluppo, nome e storico attivi
         ctx8 = await b.new_context(viewport={"width": 375, "height": 667}, service_workers="block")
         await ctx8.add_init_script(ASK); await ctx8.add_init_script(INTRO0)
@@ -1113,6 +1163,9 @@ async def main():
         await p8.reload(); await p8.wait_for_timeout(700)
         if await p8.locator("[data-act=c-demo]").count(): await p8.click("[data-act=c-demo]"); await p8.wait_for_timeout(500)
         assert [h["id"] for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist || []")] == ["tp"], "storico per tutti"
+        assert await p8.evaluate("Object.keys(JSON.parse(localStorage.pg_demo_v1).meta.hist[0]).sort().join()") == "d,g,id,k,m", "fuori da dev niente dettagli"
+        await p8.goto(B + "#/coach/calendario"); await p8.wait_for_timeout(300); assert await p8.locator(".hist-go").count() == 0
+        await p8.goto(B + "#/coach/storico"); await p8.wait_for_timeout(300); assert await p8.locator("#histF").count() == 0, "pagina Storico solo in sviluppo"
         await p8.goto(B + "#/coach/alunni"); await p8.wait_for_timeout(300)
         await p8.click("[data-act=c-new]"); await p8.fill("input[name=name]", "Prova"); await p8.click(".sheet-btns .btn[type=submit]"); await p8.wait_for_timeout(500)
         code = await p8.evaluate("Object.entries(JSON.parse(localStorage.pg_demo_v1).students).find(([, s]) => s.name === 'Prova')[0]")

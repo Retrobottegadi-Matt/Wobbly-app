@@ -179,7 +179,7 @@ function demoBackend(KEY, dev, sampleStudents, sampleMeta) {
     const priv = codes.filter((c) => data.students[c].priv);
     const sl = data.meta.slots;
     if (priv[0] && sl[1]) sl[1].who = priv[0];
-    (data.meta.hist || []).filter((h) => h.k === "l" && !h.who).forEach((h, i) => { h.who = priv[i % 2] || priv[0]; });
+    (data.meta.hist || []).filter((h) => h.k === "l" && !h.who && !h.nm).forEach((h, i) => { h.who = priv[i % 2] || priv[0]; });
     if (priv[1] && sl[2]) data.students[priv[1]].reqs = { [sl[2].id]: { at: Date.now() - 3600000 } };
     codes.forEach((c) => { const st = data.students[c], me = { ...st, code: c };
       st.sched = schedFor(data.meta, st); st.open = openFor(data.meta, me); st.lessons = lessonsFor(data.meta, me);

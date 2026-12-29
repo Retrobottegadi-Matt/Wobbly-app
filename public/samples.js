@@ -1,6 +1,6 @@
 // Alunni di esempio per la modalità sviluppo (?dev). Dati inventati.
 import { lookup } from "./catalog.js";
-import { addDays } from "./sched.js";
+import { addDays, localDate, parseDate } from "./sched.js";
 
 const NAMES = ["Giulia B.", "Marco", "Sofi", "Luca R.", "Emma", "Tommy", "Alice", "Nico", "Bea", "Leo"];
 const NOTES = ["", "", "Tenere la spalla ferma", "Più spinta in uscita", "Guardare avanti, non il ghiaccio",
@@ -76,6 +76,9 @@ export function sampleMeta(makeId) {
     H(16, "16:00", "l", 45), G(20, "17:30", pr, "Principianti", "Prime cadute controllate e pattinaggio avanti."),
     H(24, "16:30", "l", 30, { n: "Prima lezione: valutazione del livello." }), G(33, "17:00", "", "", "Prova del saggio con tutti."), H(75, "16:00", "l", 30, { p: "Pista piccola", n: "Tre avanti esterno: buono a destra." }), H(400, "10:00", "l", 60), G(38, "18:00", ag, "Agonisti"),
   ];
+  // aggiunte a mano: solo il mese, solo il nome
+  const d2 = parseDate(addDays(-62)), m2 = localDate(new Date(d2.getFullYear(), d2.getMonth(), 1));
+  hist.push({ id: makeId(), d: m2, k: "l", m: 30, u: "m", o: 1 }, { id: makeId(), d: "1900-01-01", k: "l", m: 30, u: "x", o: 1, nm: "Sofia" });
   return {
     coach: "Martina", hist,
     groups,

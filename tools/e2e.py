@@ -1150,17 +1150,61 @@ async def main():
         assert h["n"] == "Axel <b>bene</b>" and h["who"] == who and not [t for t in d["meta"]["slots"] if t["id"] == "ora"], h
         # filtri
         await p9.click("[data-act=c-hist-view][data-id=elenco]")
-        await p9.select_option("#histF", "k:l"); assert await p9.locator("#histB .k-t").count() == 0 and await p9.locator("#histB .k-l").count() >= 5
-        await p9.select_option("#histF", "k:t"); assert await p9.locator("#histB .k-l").count() == 0 and await p9.locator("#histB .k-t").count() >= 6
+        async def flt(**kw):
+            await p9.click("[data-act=c-hist-filters]"); await p9.wait_for_timeout(400)
+            for k, v in kw.items():
+                if k == "k": await p9.click(f"#sheet label:has(input[name=k][value='{v}'])")
+                elif k in ("from_", "to"): await p9.fill(f"#sheet [name={k.strip('_')}]", v)
+                else: await p9.select_option(f"#sheet [name={k}]", v)
+            await p9.click("#sheet [type=submit]"); await p9.wait_for_timeout(400)
+        ids = lambda: p9.evaluate("[...document.querySelectorAll('#histB [data-act=c-hist]')].map((e) => e.dataset.id).sort()")
+        async def want(js): return await p9.evaluate("(f) => JSON.parse(localStorage.pg_dev_v1).meta.hist.filter(eval(f)).map((h) => h.id).sort()", js)
+        await flt(k="l"); assert await p9.locator("#histB .k-t").count() == 0 and await p9.locator("#histB .k-l").count() >= 5
+        await flt(k="t"); assert await p9.locator("#histB .k-l").count() == 0 and await p9.locator("#histB .k-t").count() >= 6
         # togliere (con conferma): la riga sparisce e resta il resto
-        await p9.select_option("#histF", ""); await p9.click("[data-act=c-hist][data-id=ora]"); await p9.wait_for_timeout(450)
+        await p9.click("[data-act=c-hist-unf]"); assert await p9.locator(".hist-ch").count() == 0, "tocco sul filtro = tolto"
+        # più filtri insieme: alunno + tipo + giorno della settimana + nota + luogo + date
+        await flt(who=who, k="l"); assert await ids() == await want(f"(h) => h.who === '{who}'")
+        await flt(n="si"); assert await ids() == await want(f"(h) => h.who === '{who}' && h.n")
+        await p9.click("[data-act=c-hist-unf][data-id=all]")
+        await flt(wd="5"); assert await ids() == await want("(h) => new Date(h.d + 'T12:00').getDay() === 6")
+        await p9.click("[data-act=c-hist-unf]"); await flt(p="Pista piccola"); assert await ids() == await want("(h) => h.p === 'Pista piccola'") and len(await ids()) == 1
+        await p9.click("[data-act=c-hist-unf]"); await flt(from_="2025-01-01", to="2026-12-01")
+        assert await ids() == await want("(h) => h.d >= '2025-01-01' && h.d <= '2026-12-01'")
+        await p9.click("[data-act=c-hist-unf]")
+        # ricerca: parole (senza accenti), alunno, mese e giorno scritti a parole; il campo non perde testo e focus
+        async def cerca(q): await p9.fill("#histQ", q); await p9.wait_for_timeout(400)
+        await cerca("salchow"); assert await ids() == await want("(h) => /salchow/i.test(h.n || '')") and len(await ids()) == 1
+        assert await p9.evaluate("document.activeElement.id") == "histQ"
+        await cerca("zzz"); assert await p9.locator("#histB .empty").count() == 1
+        MESI = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+        old = await p9.evaluate("JSON.parse(localStorage.pg_dev_v1).meta.hist.map((h) => h.d).sort()[0]"); y, mm, dd = old.split("-")
+        await cerca(f"{MESI[int(mm) - 1]} {y}"); assert (await p9.locator("#hHcal").inner_text()).lower().startswith(f"{MESI[int(mm) - 1]} {y}"), "va al mese scritto"
+        assert await p9.locator(".cal-d.has").count() == 1
+        await cerca(f"{int(dd)} {MESI[int(mm) - 1]} {y}"); assert await p9.locator(".cal-d.on").get_attribute("data-id") == old and await p9.locator("#histB [data-act=c-hist]").count() == 1
+        await p9.click("[data-act=c-hist-go][data-d='1']"); assert await p9.input_value("#histQ") == "", "con le frecce la data scritta si toglie"
+        await cerca("gennaio 2090"); assert "già passati" in await p9.locator("#histB").inner_text()
+        await cerca("")
+        # titolo del calendario: scelta del mese e di un giorno
+        await p9.click("[data-act=c-hist-view][data-id=mese]"); await p9.click("[data-act=c-hist-jump]"); await p9.wait_for_timeout(400)
+        small = await p9.evaluate(MIN); assert not small, ("vai a", small)
+        await p9.click(f"[data-act=c-hist-month][data-id='{y}-{mm}']"); await p9.wait_for_timeout(400)
+        assert await p9.evaluate("document.getElementById('sheet').hidden") and await p9.locator(f".cal-d[data-id='{old}'].has").count() == 1
+        await p9.click("[data-act=c-hist-jump]"); await p9.wait_for_timeout(300); await p9.fill("#sheet [name=d]", "2026-11-10"); await p9.click("#sheet [type=submit]"); await p9.wait_for_timeout(300)
+        assert await p9.locator(".cal-d.on").get_attribute("data-id") == "2026-11-10"
+        # dati nuovi mentre si scrive: testo e focus restano
+        await p9.click("[data-act=c-hist-view][data-id=elenco]"); await p9.fill("#histQ", "sal")
+        await p9.evaluate("window.dispatchEvent(new StorageEvent('storage', { key: 'pg_dev_v1' }))"); await p9.wait_for_timeout(400)
+        assert await p9.input_value("#histQ") == "sal" and await p9.evaluate("document.activeElement.id") == "histQ"
+        await cerca(""); await p9.click("[data-act=c-hist-view][data-id=elenco]")
+        await p9.click("[data-act=c-hist][data-id=ora]"); await p9.wait_for_timeout(450)
         await p9.click("#sheet [name=del]"); await p9.wait_for_timeout(600)
         d = await D9(); assert not [x for x in d["meta"]["hist"] if x["id"] == "ora"] and await p9.locator("[data-act=c-hist][data-id=ora]").count() == 0
         # profilo dell'alunno: solo le sue lezioni; «Vedi tutte» filtra e la freccia torna al profilo
         await p9.goto(B + f"#/coach/{who}/profilo"); await p9.wait_for_timeout(500)
         assert await p9.locator("section:has(#hFatte) [data-act=c-hist]").count() == 3
         await p9.click("[data-act=c-hist-stu]"); await p9.wait_for_timeout(500)
-        assert await p9.input_value("#histF") == f"s:{who}"
+        assert await p9.locator(".hist-ch .chip").count() == 1 and len(await ids()) > 3
         assert await p9.locator("header .icon[data-help=back]").get_attribute("href") == f"#/coach/{who}/profilo"
         # nuovo codice: lo storico lo segue; alunno eliminato: spariscono le sue lezioni, non quelle degli altri
         mine = len([x for x in d["meta"]["hist"] if x.get("who") == who]); tot = len(d["meta"]["hist"]); assert mine
@@ -1191,7 +1235,7 @@ async def main():
         assert [h["id"] for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist || []")] == ["tp"], "storico per tutti"
         assert await p8.evaluate("Object.keys(JSON.parse(localStorage.pg_demo_v1).meta.hist[0]).sort().join()") == "d,g,id,k,m", "fuori da dev niente dettagli"
         await p8.goto(B + "#/coach/calendario"); await p8.wait_for_timeout(300); assert await p8.locator(".hist-go").count() == 0
-        await p8.goto(B + "#/coach/storico"); await p8.wait_for_timeout(300); assert await p8.locator("#histF").count() == 0, "pagina Storico solo in sviluppo"
+        await p8.goto(B + "#/coach/storico"); await p8.wait_for_timeout(300); assert await p8.locator("#histQ").count() == 0, "pagina Storico solo in sviluppo"
         await p8.goto(B + "#/coach/alunni"); await p8.wait_for_timeout(300)
         await p8.click("[data-act=c-new]"); await p8.fill("input[name=name]", "Prova"); await p8.click(".sheet-btns .btn[type=submit]"); await p8.wait_for_timeout(500)
         code = await p8.evaluate("Object.entries(JSON.parse(localStorage.pg_demo_v1).students).find(([, s]) => s.name === 'Prova')[0]")

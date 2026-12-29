@@ -74,7 +74,7 @@ export function sampleMeta(makeId) {
     G(4, "09:00", sab, "Sabato mattina", "Incrociati in entrambi i sensi, poi gioco a coppie."),
     H(9, "16:30", "l", 30, { n: "Salchow: lavorare sull'entrata." }), G(10, "18:00", ag, "Agonisti"), G(11, "09:00", sab, "Sabato mattina"),
     H(16, "16:00", "l", 45), G(20, "17:30", pr, "Principianti", "Prime cadute controllate e pattinaggio avanti."),
-    H(24, "16:30", "l", 30, { n: "Prima lezione: valutazione del livello." }), G(33, "17:00", "", "", "Prova del saggio con tutti."), G(38, "18:00", ag, "Agonisti"),
+    H(24, "16:30", "l", 30, { n: "Prima lezione: valutazione del livello." }), G(33, "17:00", "", "", "Prova del saggio con tutti."), H(75, "16:00", "l", 30, { p: "Pista piccola", n: "Tre avanti esterno: buono a destra." }), H(400, "10:00", "l", 60), G(38, "18:00", ag, "Agonisti"),
   ];
   return {
     coach: "Martina", hist,

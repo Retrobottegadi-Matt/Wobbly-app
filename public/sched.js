@@ -82,3 +82,37 @@ export function startOf(t) {
 }
 export const CANCEL_HOURS = 24;
 export const canCancel = (t, now = Date.now()) => startOf(t) - now > CANCEL_HOURS * 3600000;
+
+// ricerca nello Storico: trova la data scritta in parole e restituisce il periodo e le parole che restano.
+// "settembre 2026", "set 2026", "9/2026", "12 ottobre", "12/10/2026", "2026", "oggi", "ieri", "settimana scorsa", "questo mese"…
+// senza anno vale l'ultima volta già passata. → { kind: "day"|"week"|"month"|"year"|"", from, to (escluso), rest }
+const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+export const plain = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
+export function parseWhen(text, now = new Date()) {
+  const q = plain(text), t0 = localDate(now), y0 = now.getFullYear(), m0 = now.getMonth(), d0 = now.getDate();
+  const out = (kind, a, b, m) => ({ kind, from: localDate(a), to: localDate(b), rest: q.replace(m, " ").replace(/\s+/g, " ").trim() });
+  const day = (y, m, d, x) => { const a = new Date(y, m, d); return a.getMonth() === m && a.getDate() === d ? out("day", a, new Date(y, m, d + 1), x) : null; };
+  const week = (n, x) => { const mon = d0 - ((now.getDay() + 6) % 7) + 7 * n; return out("week", new Date(y0, m0, mon), new Date(y0, m0, mon + 7), x); };
+  const month = (y, m, x) => out("month", new Date(y, m, 1), new Date(y, m + 1, 1), x);
+  const year = (y) => (y.length === 2 ? 2000 + Number(y) : Number(y));
+  const last = (m, d = 1) => (localDate(new Date(y0, m, d)) > t0 ? y0 - 1 : y0); // anno sottinteso
+  let m, r;
+  if ((m = q.match(/\b(oggi|ieri)\b/))) return day(y0, m0, d0 - (m[1] === "ieri"), m[0]) || out("day", new Date(y0, m0, d0 - 1), new Date(y0, m0, d0), m[0]);
+  if ((m = q.match(/\b(settimana scorsa|scorsa settimana|questa settimana)\b/))) return week(m[1][0] === "q" ? 0 : -1, m[0]);
+  if ((m = q.match(/\b(mese scorso|scorso mese|questo mese)\b/))) return month(y0, m0 - (m[1][0] !== "q"), m[0]);
+  if ((m = q.match(/\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?(?!\d)/)) && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+    const mm = m[2] - 1, d = Number(m[1]);
+    if ((r = day(m[3] ? year(m[3]) : last(mm, d), mm, d, m[0]))) return r;
+  }
+  if ((m = q.match(/\b(\d{1,2})[/.-](\d{4})\b/)) && Number(m[1]) >= 1 && Number(m[1]) <= 12) return month(Number(m[2]), m[1] - 1, m[0]);
+  // nome del mese; abbreviato (set, ott) solo accanto a un numero, così "mar" può essere l'inizio di un nome
+  const names = MONTHS.map((x) => `${x}|${x.slice(0, 3)}`).join("|");
+  m = q.match(new RegExp(`\\b(?:(\\d{1,2}) )?(${names})\\b(?: (\\d{1,4}))?`));
+  if (m && (m[2].length > 3 || m[1] || m[3])) {
+    const mm = MONTHS.findIndex((x) => x.startsWith(m[2].slice(0, 3))), y = m[3] && m[3].length === 4 ? Number(m[3]) : 0; // anno ancora a metà: si ignora
+    if (m[1] && (r = day(y || last(mm, Number(m[1])), mm, Number(m[1]), m[0]))) return r;
+    return month(y || last(mm), mm, m[0]);
+  }
+  if ((m = q.match(/\b(20\d\d)\b/))) return out("year", new Date(Number(m[1]), 0, 1), new Date(Number(m[1]) + 1, 0, 1), m[0]);
+  return { kind: "", from: "", to: "", rest: q };
+}

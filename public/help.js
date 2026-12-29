@@ -54,9 +54,11 @@ export const HELP = {
   ],
   "c-storico": [
     ["back", "back", "Freccia indietro", "Torna al calendario, o al profilo dell'alunno se vieni da lì."],
-    ["hfilter", "search", "Mostra", "Scegli cosa vedere: tutto, solo gli allenamenti, solo le lezioni private, un gruppo o un alunno."],
+    ["hsearch", "search", "Cerca", "Scrivi un mese («settembre 2026»), un giorno («12 ottobre»), un nome o una parola delle note. Puoi unirli: «Marco settembre»."],
+    ["hfilter", "settings", "Filtri", "Tipo, alunno, gruppo, giorno della settimana, date, luogo e note. Puoi usarne più di uno insieme."],
+    ["hchips", "close", "Filtri attivi", "Tocca un filtro per toglierlo."],
     ["hview", "calendar", "Settimana, Mese o Elenco", "Settimana e Mese mostrano il calendario e il resoconto. Elenco mette tutto in fila."],
-    ["hcal", "calendar", "Calendario dei giorni fatti", "Tocca un giorno per vedere cosa avete fatto e le tue note; toccalo di nuovo per deselezionarlo. Le frecce vanno alla settimana o al mese prima."],
+    ["hcal", "calendar", "Calendario dei giorni fatti", "Tocca un giorno per vedere cosa avete fatto e le tue note; toccalo di nuovo per deselezionarlo. Le frecce vanno alla settimana o al mese prima; tocca il titolo per scegliere un altro mese."],
     ["hhday", "clock", "Cosa avete fatto", "Tocca una riga per scrivere una nota, o per toglierla se poi non si è fatta. Le note le vedi solo tu."],
     ["hhrep", "chart", "Resoconto", "Le ore in tutto, quanti allenamenti e quante lezioni private, e il confronto con il periodo prima."],
     ["hhweeks", "chart", "Settimana per settimana", "Le ore di ogni settimana del mese."],

@@ -1211,7 +1211,7 @@ async def main():
         await p9.click("[data-act=c-hist-stu]"); await p9.wait_for_timeout(500)
         assert await p9.locator(".hist-ch .chip").count() == 1 and len(await ids()) > 3
         assert await p9.locator("header .icon[data-help=back]").get_attribute("href") == f"#/coach/{who}/profilo"
-        # lezioni di prima aggiunte a mano (per ora solo ?dev): giorno, solo il mese, solo il nome
+        # lezioni di prima aggiunte a mano (per tutti): giorno, solo il mese, solo il nome
         async def add(**kw):
             for k, v in kw.items():
                 if k in ("k", "u"): await p9.click(f"#sheet label:has(input[name={k}][value='{v}'])")
@@ -1278,10 +1278,13 @@ async def main():
         assert [h["id"] for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist || []")] == ["tp"], "storico per tutti"
         assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist[0].t") == "18:00", "anche l'ora nello storico"
         await p8.goto(B + "#/coach/calendario"); await p8.wait_for_timeout(300); await p8.click(".hist-go"); await p8.wait_for_timeout(400)
-        assert await p8.locator("[data-act=c-hist-add]").count() == 0, "aggiunta a mano solo in sviluppo"
+        await p8.click("[data-act=c-hist-add]"); await p8.wait_for_timeout(450)
+        await p8.click("#sheet label:has(input[name=k][value='l'])"); await p8.select_option("#sheet [name=who]", label="Un altro nome…"); await p8.fill("#sheet [name=nm]", "Vecchia")
+        await p8.click("#sheet label:has(input[name=u][value='x'])"); await p8.click("#sheet .sheet-btns [type=submit]"); await p8.wait_for_timeout(500)
+        assert any(h.get("nm") == "Vecchia" and h.get("u") == "x" for h in await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist")), "lezioni di prima aggiunte a mano per tutti"
         await p8.fill("#histQ", "gennaio 2026"); await p8.wait_for_timeout(400); await p8.click(".cal-d.has"); await p8.click("[data-act=c-hist][data-id=tp]"); await p8.wait_for_timeout(400)
         await p8.fill("#sheet textarea[name=n]", "Prova"); await p8.click(".sheet-btns [type=submit]"); await p8.wait_for_timeout(500)
-        assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist[0].n") == "Prova", "Storico per tutti"
+        assert await p8.evaluate("JSON.parse(localStorage.pg_demo_v1).meta.hist.find(h => h.id === 'tp').n") == "Prova", "Storico per tutti"
         await p8.goto(B + "#/coach/alunni"); await p8.wait_for_timeout(300)
         await p8.click("[data-act=c-new]"); await p8.fill("input[name=name]", "Prova"); await p8.click(".sheet-btns .btn[type=submit]"); await p8.wait_for_timeout(500)
         code = await p8.evaluate("Object.entries(JSON.parse(localStorage.pg_demo_v1).students).find(([, s]) => s.name === 'Prova')[0]")
